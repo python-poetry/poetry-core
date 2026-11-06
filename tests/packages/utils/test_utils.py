@@ -200,7 +200,7 @@ def test_create_nested_marker_version_constraint(
         ('python_version in "2.7, 3.6"', ">=2.7.0,<2.8.0 || >=3.6.0,<3.7.0"),
         ('python_version in "2.7, 3.6.2"', ">=2.7.0,<2.8.0 || 3.6.2"),
         ('python_version not in "2.7, 3.6"', "<2.7.0 || >=2.8.0,<3.6.0 || >=3.7.0"),
-        ('python_version not in "2.7, 3.6.2"', "<2.7.0 || >=2.8.0,<3.6.2 || >3.6.2"),
+        ('python_version not in "2.7, 3.6.2"', "<2.7.0 || >=2.8.0,!=3.6.2"),
         (
             'python_version in "3.6, 3.7" and python_full_version >= "3.6.1"',
             ">=3.6.1,<3.8",
@@ -243,7 +243,7 @@ def test_create_nested_marker_version_constraint(
         # exclude specific version
         (
             'python_version >= "3.5" and python_full_version != "3.7.6"',
-            ">=3.5,<3.7.6 || >3.7.6",
+            ">=3.5,!=3.7.6",
         ),
         # Full exact version
         (
