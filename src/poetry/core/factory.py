@@ -349,8 +349,8 @@ class Factory:
         if scripts := project.get("gui-scripts"):
             entry_points["gui-scripts"] = scripts
 
-        if other_scripts := project.get("entry-points"):
-            for group_name, scripts in sorted(other_scripts.items()):
+        if "entry-points" in project:
+            for group_name, scripts in sorted(project["entry-points"].items()):
                 if group_name in {"console-scripts", "gui-scripts"}:
                     raise ValueError(
                         f"Group '{group_name}' is reserved and cannot be used"
