@@ -2885,3 +2885,51 @@ def test_merging_python_version_and_python_full_version(
 
     union = parse_marker(m).union(parse_marker(m2))
     assert str(union) == expected_union
+
+
+@pytest.mark.parametrize("platform", ["win32", "darwin", "linux", "cygwin", "freebsd"])
+def test_union_in_marker_with_not_in_marker(platform: str) -> None:
+    # "darwin" contains "win", so `"win" in sys_platform` is true on macOS.
+    m1 = parse_marker('"win" in sys_platform')
+    m2 = parse_marker('sys_platform not in "darwin linux"')
+    env = {"sys_platform": platform}
+
+    assert m1.union(m2).validate(env) == (m1.validate(env) or m2.validate(env))
+
+
+@pytest.mark.parametrize(
+    ("m1", "m2", "expected"),
+    [
+        (
+            '"win" in sys_platform',
+            'sys_platform not in "darwin linux"',
+            'sys_platform != "linux"',
+        ),
+        (
+            '"bsd" not in sys_platform',
+            'sys_platform not in "darwin linux"',
+            "",
+        ),
+        (
+            '"win" in sys_platform',
+            'sys_platform not in "darwin win"',
+            "",
+        ),
+        (
+            '"zzz" in sys_platform',
+            'sys_platform not in "darwin linux"',
+            'sys_platform not in "darwin linux"',
+        ),
+    ],
+)
+def test_union_multi_constraint_with_in_and_not_in_marker(
+    m1: str, m2: str, expected: str
+) -> None:
+    union = parse_marker(m1).union(parse_marker(m2))
+
+    assert str(union) == expected
+    for platform in ["win32", "darwin", "linux", "cygwin", "freebsd"]:
+        env = {"sys_platform": platform}
+        assert union.validate(env) == (
+            parse_marker(m1).validate(env) or parse_marker(m2).validate(env)
+        )
