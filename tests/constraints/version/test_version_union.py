@@ -138,6 +138,7 @@ def test_excludes_single_wildcard_range(max: str, min: str, expected: bool) -> N
         # version exclusions
         ("!=1.0", "!=1.0"),
         ("!=1.0+local", "!=1.0+local"),
+        ("!=1rc1", "!=1rc1"),
         ("!=1.post1", "!=1.post1"),
         # punctured ranges round-trip through string serialization
         (">1,!=2", ">1,!=2"),
@@ -158,6 +159,17 @@ def test_excludes_single_wildcard_range(max: str, min: str, expected: bool) -> N
 )
 def test_str(version: str, expected: str) -> None:
     assert str(parse_constraint(version)) == expected
+
+
+def test_prerelease_gap_round_trip() -> None:
+    constraint = parse_constraint("<1rc1 || >1rc1")
+    postrelease = Version.parse("1rc1.post1")
+
+    assert not constraint.allows(postrelease)
+    assert str(constraint) == "<1rc1 || >1rc1"
+    reparsed = parse_constraint(str(constraint))
+    assert reparsed == constraint
+    assert not reparsed.allows(postrelease)
 
 
 @pytest.mark.parametrize(

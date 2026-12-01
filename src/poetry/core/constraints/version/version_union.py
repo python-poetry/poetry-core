@@ -313,25 +313,21 @@ class VersionUnion(VersionConstraint):
 
         return _is_wildcard_candidate(two.min, one.max, inverted=True)
 
-    @cached_property
+    @property
     def excludes_single_version(self) -> bool:
-        from poetry.core.constraints.version.version import Version
-
-        return isinstance(self._inverted, Version)
+        return self._excluded_single_version is not None
 
     @cached_property
-    def _excluded_single_version(self) -> Version:
-        from poetry.core.constraints.version.version import Version
-
-        excluded = self._inverted
-        assert isinstance(excluded, Version)
-        return excluded
-
-    @cached_property
-    def _inverted(self) -> VersionConstraint:
-        from poetry.core.constraints.version.version_range import VersionRange
-
-        return VersionRange().difference(self)
+    def _excluded_single_version(self) -> Version | None:
+        if len(self._ranges) == 2:
+            left, right = sorted(self._ranges)  # type: ignore[type-var]
+            if (
+                left.min is None
+                and right.max is None
+                and left.excludes_single_version_before(right)
+            ):
+                return left.max
+        return None
 
     @cached_property
     def _union_string(self) -> str:
