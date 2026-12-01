@@ -22,6 +22,14 @@ class InvalidRequirementError(ValueError):
     """
 
 
+class UnknownMarkerError(InvalidRequirementError):
+    """
+    A requirement is invalid only because its marker uses an environment marker
+    name that is unknown, e.g. one introduced by a newer version of the dependency
+    specifiers specification.
+    """
+
+
 # Parser: PEP 508 Constraints
 _parser = Parser(GRAMMAR_PEP_508_CONSTRAINTS, "lalr")
 
@@ -42,6 +50,11 @@ class Requirement:
         try:
             parsed = _parser.parse(requirement_string)
         except (UnexpectedCharacters, UnexpectedToken) as e:
+            if _is_unknown_marker(requirement_string, e):
+                raise UnknownMarkerError(
+                    "The requirement is invalid: Unknown marker at column"
+                    f" {e.column}\n\n{e.get_context(requirement_string)}"
+                )
             raise InvalidRequirementError(
                 "The requirement is invalid: Unexpected character at column"
                 f" {e.column}\n\n{e.get_context(requirement_string)}"
@@ -121,3 +134,29 @@ class Requirement:
 @functools.cache
 def parse_requirement(requirement_string: str) -> Requirement:
     return Requirement(requirement_string)
+
+
+def _is_unknown_marker(requirement_string: str, e: Exception) -> bool:
+    from lark import UnexpectedToken
+
+    if not (
+        isinstance(e, UnexpectedToken)
+        and "markers__MARKER_NAME" in e.expected
+        and e.token.value.replace(".", "_").isidentifier()
+        and e.token.value not in {"and", "or", "in", "not"}
+    ):
+        return False
+
+    # The requirement is only considered valid otherwise if it can be parsed
+    # with a known marker name in place of the unknown one.
+    try:
+        Requirement(
+            requirement_string[: e.token.start_pos]
+            + "platform_version"
+            + requirement_string[e.token.end_pos :]
+        )
+    except UnknownMarkerError:
+        return True
+    except ValueError:
+        return False
+    return True
