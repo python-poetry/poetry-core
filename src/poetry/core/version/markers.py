@@ -425,7 +425,11 @@ class SingleMarker(SingleMarkerLike[BaseConstraint | VersionConstraint]):
             # Something like `"tegra" in platform_release`
             # or `"arm" not in platform_version`.
             pass
-        elif name in self._VERSION_LIKE_MARKER_NAME:
+        elif name in self._VERSION_LIKE_MARKER_NAME and not (
+            name == "implementation_version" and self._operator == "==="
+        ):
+            # `===` is arbitrary (string) equality and not a PEP 440 constraint:
+            # `implementation_version === "..."` keeps being compared as a string.
             parser = functools.partial(
                 parse_marker_version_constraint, pep440=name != "platform_release"
             )

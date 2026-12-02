@@ -1717,6 +1717,28 @@ def test_implementation_version_marker_is_compared_as_version(
 
 
 @pytest.mark.parametrize(
+    ("marker", "implementation_version", "expected"),
+    [
+        ('implementation_version === "7.3.9+local"', "7.3.9+local", True),
+        # arbitrary equality is a string comparison: no normalization
+        ('implementation_version === "7.3.9"', "7.3.9.0", False),
+        ('implementation_version === "7.3.9"', "7.3.9", True),
+        (
+            'implementation_version >= "7.3" and implementation_version === "7.3.9"',
+            "7.3.9",
+            True,
+        ),
+    ],
+)
+def test_implementation_version_arbitrary_equality_is_compared_as_string(
+    marker: str, implementation_version: str, expected: bool
+) -> None:
+    m = parse_marker(marker)
+
+    assert m.validate({"implementation_version": implementation_version}) is expected
+
+
+@pytest.mark.parametrize(
     "marker, expected",
     [
         ('python_version >= "3.6"', 'python_version >= "3.6"'),
