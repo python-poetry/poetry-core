@@ -1091,6 +1091,18 @@ def parse_marker(marker: str) -> BaseMarker:
     return markers
 
 
+# `a < b` is `b > a`: the operator flips when the marker reads the value first.
+_INVERTED_OPERATORS = {
+    "<": ">",
+    "<=": ">=",
+    ">": "<",
+    ">=": "<=",
+    "==": "==",
+    "!=": "!=",
+    "===": "===",
+}
+
+
 def _compact_markers(
     tree_elements: Tree, tree_prefix: str = "", top_level: bool = True
 ) -> BaseMarker:
@@ -1122,6 +1134,14 @@ def _compact_markers(
             }
             if swapped_name_value:
                 name, value = value, name
+                # `"3.8" < python_version` is `python_version > "3.8"`: the quoted side is the
+                # value, so the comparison flips. The marker is kept in its canonical shape;
+                # `in` / `not in` keep their spelling because their constraint reads left to
+                # right (`"tegra" in platform_release`).
+                if op in _INVERTED_OPERATORS:
+                    op = _INVERTED_OPERATORS[op]
+                    swapped_name_value = False
+                    stringed_value = False
 
             value = value[1:-1]
 

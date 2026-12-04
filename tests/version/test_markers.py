@@ -2885,3 +2885,29 @@ def test_merging_python_version_and_python_full_version(
 
     union = parse_marker(m).union(parse_marker(m2))
     assert str(union) == expected_union
+
+
+@pytest.mark.parametrize(
+    ("swapped", "canonical"),
+    [
+        ('"3.8" < python_version', 'python_version > "3.8"'),
+        ('"3.8" <= python_version', 'python_version >= "3.8"'),
+        ('"3.10" > python_version', 'python_version < "3.10"'),
+        ('"3.10" >= python_version', 'python_version <= "3.10"'),
+        ('"linux" == sys_platform', 'sys_platform == "linux"'),
+        ('"win32" != sys_platform', 'sys_platform != "win32"'),
+        ('"cpython" == implementation_name', 'implementation_name == "cpython"'),
+    ],
+)
+def test_parse_marker_with_the_value_on_the_left(swapped: str, canonical: str) -> None:
+    # PEP 508 allows the quoted side on either side of the operator, and packaging and uv
+    # accept both orders. Only `in` / `not in` used to be understood when swapped.
+    assert parse_marker(swapped) == parse_marker(canonical)
+
+
+def test_parse_marker_with_the_value_on_the_left_validates_the_same() -> None:
+    marker = parse_marker('"3.8" < python_version')
+
+    assert marker.validate({"python_version": "3.9"})
+    assert not marker.validate({"python_version": "3.7"})
+    assert marker.validate({"python_version": "3.9", "sys_platform": "linux"})
