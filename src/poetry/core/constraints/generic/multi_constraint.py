@@ -100,13 +100,18 @@ class MultiConstraint(BaseConstraint):
         if other in self._constraints:
             return other
 
-        if other.value not in (c.value for c in self._constraints):
-            if other.operator == "!=":
-                return AnyConstraint()
+        if any(c.operator != "!=" for c in self._constraints):
+            from poetry.core.constraints.generic import UnionConstraint
 
-            return self
+            return UnionConstraint(self, other)
 
-        constraints = [c for c in self._constraints if c.value != other.value]
+        # Only the excluded values that "other" does not allow stay excluded.
+        # "other.allows" models "in" and "not in" as substring tests.
+        constraints = [
+            c for c in self._constraints if not other.allows(Constraint(c.value))
+        ]
+        if not constraints:
+            return AnyConstraint()
 
         if len(constraints) == 1:
             return constraints[0]
