@@ -75,7 +75,7 @@ def test_build_wheel_with_local_version() -> None:
         )
         validate_wheel_contents(
             name="my_package",
-            version="1.2.3+some-label",
+            version="1.2.3+some.label",
             path=Path(tmp_dir) / filename,
             files=["entry_points.txt"],
         )
@@ -179,7 +179,7 @@ def test_build_sdist_with_local_version() -> None:
         )
         validate_sdist_contents(
             name="my-package",
-            version="1.2.3+some-label",
+            version="1.2.3+some.label",
             path=Path(tmp_dir) / filename,
             files=["LICENSE"],
         )
@@ -327,10 +327,10 @@ Generator: poetry-core {__version__}
 Root-Is-Purelib: true
 Tag: py3-none-any
 """
-    metadata = f"""\
+    metadata = """\
 Metadata-Version: 2.4
 Name: my-package
-Version: 1.2.3+{local_version}
+Version: 1.2.3+some.label
 Summary: Some description.
 License: MIT
 License-File: AUTHORS
@@ -379,7 +379,7 @@ My Package
             str(tmp_dir), config_settings={"local-version": local_version}
         )
 
-        assert dirname == f"my_package-1.2.3+{local_version}.dist-info"
+        assert dirname == "my_package-1.2.3+some.label.dist-info"
 
         dist_info = Path(tmp_dir, dirname)
 
@@ -477,7 +477,7 @@ def test_build_editable_wheel_with_local_version() -> None:
 
         validate_wheel_contents(
             name="my_package",
-            version="1.2.3+some-label",
+            version="1.2.3+some.label",
             path=wheel_pth,
         )
 
