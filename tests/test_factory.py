@@ -1229,6 +1229,45 @@ def test_validate_extras_not_a_table(content: dict[str, Any]) -> None:
     assert not [e for e in result["errors"] if "Duplicate extra" in e]
 
 
+@pytest.mark.parametrize("project", [[], None, "demo", 1])
+@pytest.mark.parametrize("tool_poetry", [{"extras": {"a": [], "A": []}}, 1, []])
+def test_validate_extras_invalid_tables_do_not_raise(
+    project: Any, tool_poetry: Any
+) -> None:
+    result: dict[str, list[str]] = {"errors": [], "warnings": []}
+    Factory._validate_extras(
+        {"project": project, "tool": {"poetry": tool_poetry}}, result
+    )
+    assert not [e for e in result["errors"] if "[project" in e]
+
+
+@pytest.mark.parametrize(
+    "project",
+    [
+        {"dependencies": ["bar"]},
+        {"optional-dependencies": {"baz": ["bar"]}},
+    ],
+)
+def test_validate_ignored_poetry_extras_are_not_checked(
+    project: dict[str, Any],
+) -> None:
+    content: dict[str, Any] = {
+        "project": {"name": "demo", "version": "1.0", **project},
+        "tool": {"poetry": {"extras": {"foo_bar": ["bar"], "foo-bar": ["bar"]}}},
+    }
+    result = Factory.validate(content)
+    assert not [e for e in result["errors"] if "Duplicate extra" in e]
+
+
+def test_validate_poetry_extras_checked_when_project_has_no_dependencies() -> None:
+    content: dict[str, Any] = {
+        "project": {"name": "demo", "version": "1.0", "dependencies": []},
+        "tool": {"poetry": {"extras": {"foo_bar": ["bar"], "foo-bar": ["bar"]}}},
+    }
+    result = Factory.validate(content)
+    assert any("[tool.poetry.extras]" in e for e in result["errors"])
+
+
 def test_create_poetry_with_duplicated_extras(tmp_path: Path) -> None:
     (tmp_path / "pyproject.toml").write_text(
         """\

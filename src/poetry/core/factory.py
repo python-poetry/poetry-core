@@ -789,12 +789,21 @@ class Factory:
         """Ensure that no two extras have the same name after normalization.
         [project.optional-dependencies] and [tool.poetry.extras] are checked
         separately because they are never merged."""
+        project = toml_data.get("project")
+        if not isinstance(project, dict):
+            # missing or invalid, the latter is reported by schema validation
+            project = {}
+        tool_poetry = toml_data.get("tool", {}).get("poetry")
+        if not isinstance(tool_poetry, dict):
+            tool_poetry = {}
+
         tables = {
-            "project.optional-dependencies": toml_data.get("project", {}).get(
-                "optional-dependencies", {}
-            ),
-            "tool.poetry.extras": toml_data["tool"]["poetry"].get("extras", {}),
+            "project.optional-dependencies": project.get("optional-dependencies", {})
         }
+        # [tool.poetry.extras] is ignored if dependencies or optional-dependencies
+        # are declared in [project] (see _configure_package_metadata)
+        if not project.get("dependencies") and not project.get("optional-dependencies"):
+            tables["tool.poetry.extras"] = tool_poetry.get("extras", {})
         for table_name, table in tables.items():
             if not isinstance(table, dict):
                 # already reported by schema validation
