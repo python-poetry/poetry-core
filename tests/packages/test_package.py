@@ -138,6 +138,29 @@ def test_all_classifiers_with_license_classifiers_if_no_spdx() -> None:
     ]
 
 
+@pytest.mark.parametrize(
+    ("python_versions", "expected"),
+    [
+        (">=3.9,<3.12", ["3", "3.9", "3.10", "3.11"]),
+        ("^3.8.1", ["3", "3.8", "3.9", "3.10", "3.11", "3.12", "3.13", "3.14", "3.15"]),
+        ("~3.10.2", ["3", "3.10"]),
+        (">3.13", ["3", "3.13", "3.14", "3.15"]),
+        ("!=3.10.0,>=3.10", ["3", "3.10", "3.11", "3.12", "3.13", "3.14", "3.15"]),
+        ("<3.10.1,>=3.9", ["3", "3.9", "3.10"]),
+    ],
+)
+def test_all_classifiers_python_versions(
+    python_versions: str, expected: list[str]
+) -> None:
+    package = Package("foo", "0.1.0")
+    package.python_versions = python_versions
+
+    prefix = "Programming Language :: Python :: "
+    assert [
+        c.removeprefix(prefix) for c in package.all_classifiers if c.startswith(prefix)
+    ] == expected
+
+
 @pytest.mark.parametrize("groups", [["main"], ["dev"]])
 def test_package_add_dependency_vcs_groups(groups: list[str], f: Factory) -> None:
     package = Package("foo", "0.1.0")
