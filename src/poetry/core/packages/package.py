@@ -347,8 +347,6 @@ class Package(PackageSpecification):
 
     @property
     def all_classifiers(self) -> list[str]:
-        from poetry.core.constraints.version import Version
-
         classifiers = list(self.classifiers)
 
         # Automatically set python classifiers
@@ -365,11 +363,7 @@ class Package(PackageSpecification):
         for version in sorted(
             self.AVAILABLE_PYTHONS, key=lambda x: tuple(map(int, x.split(".")))
         ):
-            if len(version) == 1:
-                constraint = parse_marker_version_constraint(version + ".*")
-            else:
-                constraint = Version.parse(version)
-
+            constraint = parse_marker_version_constraint(version + ".*")
             if python_constraint.allows_any(constraint):
                 classifier = f"{python_classifier_prefix} :: {version}"
                 if classifier not in python_classifiers:
