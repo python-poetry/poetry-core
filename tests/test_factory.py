@@ -1159,6 +1159,100 @@ def test_create_poetry_with_duplicated_dependency_groups() -> None:
     )
 
 
+@pytest.mark.parametrize(
+    ("content", "expected"),
+    [
+        (
+            {
+                "project": {
+                    "name": "demo",
+                    "version": "1.0",
+                    "optional-dependencies": {
+                        "Foo": ["bar"],
+                        "foo": ["baz"],
+                        "other": ["bar"],
+                    },
+                }
+            },
+            (
+                "Duplicate extra name after normalization in"
+                " [project.optional-dependencies]: foo (Foo, foo)"
+            ),
+        ),
+        (
+            {
+                "tool": {
+                    "poetry": {
+                        "name": "demo",
+                        "version": "1.0",
+                        "dependencies": {"bar": "*"},
+                        "extras": {"foo_bar": ["bar"], "foo-bar": ["bar"]},
+                    }
+                }
+            },
+            (
+                "Duplicate extra name after normalization in [tool.poetry.extras]:"
+                " foo-bar (foo-bar, foo_bar)"
+            ),
+        ),
+    ],
+)
+def test_validate_duplicate_extras_after_normalization(
+    content: dict[str, Any], expected: str
+) -> None:
+    assert Factory.validate(content) == {"errors": [expected], "warnings": []}
+
+
+def test_validate_same_extra_in_project_and_poetry_is_not_duplicate() -> None:
+    content: dict[str, Any] = {
+        "project": {
+            "name": "demo",
+            "version": "1.0",
+            "optional-dependencies": {"Foo": ["bar"]},
+        },
+        "tool": {"poetry": {"extras": {"foo": ["bar"]}}},
+    }
+    result = Factory.validate(content)
+    assert not [e for e in result["errors"] if "Duplicate extra" in e]
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        {"project": {"name": "demo", "version": "1.0", "optional-dependencies": 1}},
+        {"tool": {"poetry": {"name": "demo", "version": "1.0", "extras": 1}}},
+    ],
+)
+def test_validate_extras_not_a_table(content: dict[str, Any]) -> None:
+    result = Factory.validate(content)
+    assert result["errors"]
+    assert not [e for e in result["errors"] if "Duplicate extra" in e]
+
+
+def test_create_poetry_with_duplicated_extras(tmp_path: Path) -> None:
+    (tmp_path / "pyproject.toml").write_text(
+        """\
+[project]
+name = "demo"
+version = "1.0"
+dependencies = []
+
+[project.optional-dependencies]
+Foo = ["bar"]
+foo = ["baz"]
+""",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(RuntimeError) as e:
+        _ = Factory().create_poetry(tmp_path)
+
+    assert (
+        "Duplicate extra name after normalization in [project.optional-dependencies]:"
+        " foo (Foo, foo)" in str(e.value)
+    )
+
+
 def test_create_poetry_with_dependency_groups_missing_include() -> None:
     with pytest.raises(ValueError) as e:
         _ = Factory().create_poetry(
