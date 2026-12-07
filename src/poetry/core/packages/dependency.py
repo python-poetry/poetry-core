@@ -273,6 +273,27 @@ class Dependency(PackageSpecification):
         else:
             requirement = self.base_pep_508_name
 
+        if "||" in requirement:
+            # PEP 508 has no way to express a disjunction ("||") of version
+            # constraints, so emitting it would produce invalid metadata.
+            # Failing the build is better than creating a wheel that installers
+            # reject. Before failing, relax the union by merging ranges that
+            # are only separated by a canonical pre-release gate: a raw
+            # exclusive bound "<V.dev0" (the exact canonical form of a
+            # user-typed "<V") followed by an inclusive bound ">=V" means the
+            # union only excludes pre-releases of V, which installers do not
+            # pick up unless explicitly requested anyway
+            # (e.g. "^4.5.0 || ^5.0.0" -> ">=4.5.0,<6.0.0"). A devrelease
+            # bound other than V.dev0 carries real exclusion semantics and an
+            # unbounded merge is not a valid specifier, so those are rejected.
+            relaxed = self._pep_508_relaxed_union_name()
+            if relaxed is None:
+                raise ValueError(
+                    "Dependency constraint cannot be represented in PEP 508"
+                    f" (contains a disjunction of version constraints): {requirement}"
+                )
+            requirement = relaxed
+
         markers = []
         has_extras = False
         if not self.marker.is_any():
@@ -309,6 +330,40 @@ class Dependency(PackageSpecification):
             requirement += f" ; {marker_str}"
 
         return requirement
+
+    def _pep_508_relaxed_union_name(self) -> str | None:
+        from poetry.core.constraints.version import VersionRange
+        from poetry.core.constraints.version import VersionRangeConstraint
+        from poetry.core.constraints.version import VersionUnion
+
+        constraint = self.constraint
+        if not isinstance(constraint, VersionUnion):
+            return None
+
+        merged: list[VersionRangeConstraint] = []
+        for range_ in constraint.ranges:
+            if (
+                merged
+                and (prev := merged[-1]).max is not None
+                and not prev.include_max
+                and prev.max.is_devrelease()
+                # only a raw exclusive bound "<V.dev0" - the exact canonical
+                # form of a user-typed "<V" - carries no exclusion semantics
+                # beyond pre-releases of V; "<V.devN" with N > 0 does
+                and prev.max.text == f"{prev.max.without_devrelease().text}.dev0"
+                and range_.min is not None
+                and range_.include_min
+                and prev.max.without_devrelease() == range_.min
+            ):
+                merged[-1] = VersionRange(
+                    prev.min, range_.max, prev.include_min, range_.include_max
+                )
+            else:
+                merged.append(range_)
+
+        if len(merged) == 1 and not merged[0].is_any():
+            return f"{self.complete_pretty_name} ({merged[0]})"
+        return None
 
     def activate(self) -> None:
         """
