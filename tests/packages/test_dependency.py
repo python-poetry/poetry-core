@@ -465,6 +465,10 @@ def test_to_pep_508_with_or_constraint_relaxes_prerelease_gates() -> None:
 
     assert dependency.to_pep_508() == "A (>=1.2,<4.0)"
 
+    # the base name keeps the declared constraint (it is also used for debug
+    # output), so the relaxation must not be visible in str(dependency)
+    assert "||" in Dependency("lxml", "^4.5.0 || ^5.0.0").base_pep_508_name
+
 
 def test_to_pep_508_with_unrepresentable_or_constraint_raises() -> None:
     # a union with a real gap between the ranges cannot be expressed in
@@ -475,4 +479,27 @@ def test_to_pep_508_with_unrepresentable_or_constraint_raises() -> None:
         dependency.to_pep_508()
 
     # the base name itself does not raise (it is also used for debug output)
+    assert "||" in dependency.base_pep_508_name
+
+
+def test_to_pep_508_with_non_canonical_dev_gate_raises() -> None:
+    # a devrelease bound other than the canonical "<V.dev0" carries real
+    # exclusion semantics (it excludes 2.0.dev0..<2.0.dev2, which the second
+    # range re-allows), so the union cannot be relaxed
+    dependency = Dependency("A", ">=1.0,<2.0.dev3 || >=2.0")
+
+    with pytest.raises(ValueError, match="PEP 508"):
+        dependency.to_pep_508()
+
+    assert "||" in dependency.base_pep_508_name
+
+
+def test_to_pep_508_with_unbounded_merged_union_raises() -> None:
+    # merging "<1.0 || >=1.0" would produce the invalid requirement "A (*)",
+    # so the union is rejected instead
+    dependency = Dependency("A", "<1.0 || >=1.0")
+
+    with pytest.raises(ValueError, match="PEP 508"):
+        dependency.to_pep_508()
+
     assert "||" in dependency.base_pep_508_name
