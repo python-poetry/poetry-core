@@ -74,8 +74,8 @@ class MultiConstraint(BaseConstraint):
         if other in self._constraints:
             return self
 
-        if other.value in (c.value for c in self._constraints):
-            # same value but different operator, e.g. '== "linux"' and '!= "linux"'
+        if any(c.intersect(other).is_empty() for c in self._constraints):
+            # e.g. '== "linux"' and '!= "linux"'
             return EmptyConstraint()
 
         if other.operator == "==" and "==" not in self.OPERATORS:

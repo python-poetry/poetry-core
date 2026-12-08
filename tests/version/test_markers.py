@@ -265,6 +265,17 @@ def test_single_marker_intersect_with_multi_compacts_constraint() -> None:
     )
 
 
+def test_single_marker_intersect_with_atomic_multi_marker_with_same_value() -> None:
+    m = parse_marker('"arm" not in platform_machine')
+
+    intersection = m.intersect(
+        parse_marker('platform_machine != "aarch64" and platform_machine != "arm"')
+    )
+    assert not intersection.is_empty()
+    assert intersection.validate({"platform_machine": "x86_64"})
+    assert not intersection.validate({"platform_machine": "armv7l"})
+
+
 def test_single_marker_intersect_with_union_leads_to_single_marker() -> None:
     m = parse_marker('python_version >= "3.6"')
 
