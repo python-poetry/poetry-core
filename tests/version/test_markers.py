@@ -2004,6 +2004,18 @@ def test_invert(marker: str, inverse: str) -> None:
     assert parse_marker(inverse) == m.invert()
 
 
+@pytest.mark.parametrize("operator", ["in", "not in"])
+def test_single_marker_swapped_name_value_is_not_normalised(operator: str) -> None:
+    m1 = parse_marker(f'sys_platform {operator} "darwin linux"')
+    m2 = parse_marker(f'"darwin linux" {operator} sys_platform')
+
+    assert m1 != m2
+    assert str(m2) == f'"darwin linux" {operator} sys_platform'
+    assert m1.validate({"sys_platform": "linux"}) != m2.validate(
+        {"sys_platform": "linux"}
+    )
+
+
 @pytest.mark.parametrize(
     "marker, expected",
     [
