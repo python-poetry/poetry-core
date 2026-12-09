@@ -73,6 +73,7 @@ def test_build_wheel_with_local_version() -> None:
         filename = api.build_wheel(
             str(tmp_dir), config_settings={"local-version": "some-label"}
         )
+        assert filename == "my_package-1.2.3+some.label-py3-none-any.whl"
         validate_wheel_contents(
             name="my_package",
             version="1.2.3+some.label",
@@ -177,6 +178,7 @@ def test_build_sdist_with_local_version() -> None:
         filename = api.build_sdist(
             str(tmp_dir), config_settings={"local-version": "some-label"}
         )
+        assert filename == "my_package-1.2.3+some.label.tar.gz"
         validate_sdist_contents(
             name="my-package",
             version="1.2.3+some.label",
@@ -473,6 +475,7 @@ def test_build_editable_wheel_with_local_version() -> None:
         filename = api.build_editable(
             str(tmp_dir), config_settings={"local-version": "some-label"}
         )
+        assert filename == "my_package-1.2.3+some.label-py3-none-any.whl"
         wheel_pth = Path(tmp_dir) / filename
 
         validate_wheel_contents(

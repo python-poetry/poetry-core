@@ -391,6 +391,7 @@ def test_metadata_with_wildcard_dependency_constraint() -> None:
         ("", "1.2.3"),
         ("some-label", "1.2.3+some.label"),
         ("Ubuntu_20.04", "1.2.3+ubuntu.20.04"),
+        (" some-label ", "1.2.3+some.label"),
     ],
 )
 def test_builder_apply_local_version_label(

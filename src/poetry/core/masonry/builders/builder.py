@@ -89,7 +89,7 @@ class Builder:
             from poetry.core.version.exceptions import InvalidVersionError
 
             try:
-                local = Version.parse(f"0+{local_version_label}").local
+                local = Version.parse(f"0+{local_version_label.strip()}").local
             except InvalidVersionError:
                 raise ValueError(
                     f"Invalid local version label: {local_version_label!r}"
