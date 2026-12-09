@@ -449,7 +449,11 @@ class SingleMarker(SingleMarkerLike[BaseConstraint | VersionConstraint]):
             elif name == "python_full_version" and not swapped_name_value:
                 # fix precision of python_full_version marker
                 precision = self._value.count(".") + 1
-                if precision < 3:
+                if (
+                    precision < 3
+                    # only release versions, e.g. not "3.*" or "3.14rc1"
+                    and self._value.replace(".", "").isdigit()
+                ):
                     suffix = ".0" * (3 - precision)
                     self._value += suffix
                     constraint_string += suffix
@@ -1415,7 +1419,11 @@ def _merge_python_version_single_markers(
         marker_string = str(merged_marker)
         precision = marker_string.count(".") + 1
         target_precision = 3
-        if precision < target_precision:
+        if (
+            precision < target_precision
+            # only release versions, e.g. not "3.*" or "3.14rc1"
+            and merged_marker.value.replace(".", "").isdigit()
+        ):
             if merged_marker.operator in {"<", ">="}:
                 target_precision = 2
                 marker_string = marker_string.replace(
