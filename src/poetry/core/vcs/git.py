@@ -130,9 +130,10 @@ class ParsedUrl:
     def url(self) -> str:
         protocol = f"{self.protocol}://" if self.protocol else ""
         user = f"{self.user}@" if self.user else ""
+        resource = self.resource or ""
         port = f":{self.port}" if self.port else ""
         path = "/" + (self.pathname or "").lstrip(":/")
-        return f"{protocol}{user}{self.resource}{port}{path}"
+        return f"{protocol}{user}{resource}{port}{path}"
 
     def format(self) -> str:
         return self.url
