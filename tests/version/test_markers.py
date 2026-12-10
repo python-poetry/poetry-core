@@ -2731,6 +2731,33 @@ def test_intersection_no_endless_recursion(
 
 
 @pytest.mark.parametrize(
+    "marker",
+    [
+        'python_full_version == "3.*"',
+        'python_full_version != "3.*"',
+        'python_full_version > "3.14rc1"',
+        'python_full_version == "3.14rc1"',
+    ],
+)
+def test_parse_python_full_version_without_release_precision(marker: str) -> None:
+    assert str(parse_marker(marker)) == marker
+
+
+@pytest.mark.parametrize(
+    ("marker", "other"),
+    [
+        ('python_full_version == "3.*"', 'python_version == "3.14"'),
+        ('python_full_version > "3.14rc1"', 'python_version == "3.15"'),
+    ],
+)
+def test_merge_python_full_version_without_release_precision(
+    marker: str, other: str
+) -> None:
+    m = parse_marker(marker)
+    assert m.union(parse_marker(other)) == m
+
+
+@pytest.mark.parametrize(
     "python_version, python_full_version, "
     "expected_intersection_version, expected_union_version",
     [
