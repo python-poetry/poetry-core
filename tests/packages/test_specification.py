@@ -23,6 +23,12 @@ def test_is_same_package_source_type(
     assert spec1.is_same_package_as(spec2) == expected
 
 
+def test_source_url_of_git_source_without_host() -> None:
+    spec = PackageSpecification("a", "git", "file:///foo/bar.git")
+
+    assert spec.source_url == "file:///foo/bar.git"
+
+
 @pytest.mark.parametrize(
     ("source_type", "result"),
     [
