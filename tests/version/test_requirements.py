@@ -9,6 +9,7 @@ import pytest
 from poetry.core.constraints.version import parse_constraint
 from poetry.core.version.requirements import InvalidRequirementError
 from poetry.core.version.requirements import Requirement
+from poetry.core.version.requirements import UnknownMarkerError
 
 
 def assert_requirement(
@@ -141,3 +142,42 @@ def test_invalid_requirement(string: str, exception: str) -> None:
         match=re.escape(f"The requirement is invalid: {exception}"),
     ):
         Requirement(string)
+
+
+@pytest.mark.parametrize(
+    "string",
+    [
+        'foo; python_abi == "3.14t"',
+        'foo>=1.0; python_version >= "3.8" and python_abi == "3.14t"',
+        'foo; (python_abi == "3.14t" or os_name == "nt")',
+        'foo; "3.14t" in python_abi',
+        'foo @ https://example.com/foo.whl ; python_abi == "3.14t"',
+        'foo; python_abi == "3.14t" and platform_abi == "x"',
+        'foo; "bar" in extras',
+        'foo; platform_machine_family == "x"',
+        pytest.param(
+            "foo; " + " and ".join(['python_abi == "3.14t"'] * 500),
+            id="many unknown markers",
+        ),
+    ],
+)
+def test_unknown_marker(string: str) -> None:
+    with pytest.raises(UnknownMarkerError, match="Unknown marker at column"):
+        Requirement(string)
+
+
+@pytest.mark.parametrize(
+    "string",
+    [
+        'foo (>=bar); python_abi == "3.14t"',
+        'foo; python_abi = "3.14t"',
+        'foo; python_abi == "3.14t" and',
+        'foo; python_version = "3.8"',
+        'foo; and == "x"',
+    ],
+)
+def test_invalid_requirement_with_marker_is_not_unknown_marker(string: str) -> None:
+    with pytest.raises(InvalidRequirementError) as e:
+        Requirement(string)
+
+    assert not isinstance(e.value, UnknownMarkerError)
