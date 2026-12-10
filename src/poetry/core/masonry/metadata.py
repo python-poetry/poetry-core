@@ -139,9 +139,16 @@ class Metadata:
         license_files: set[Path] = set()
         if isinstance(package.license_files, tuple):
             for glob_pattern in package.license_files:
+                patterns = [glob_pattern]
+                if glob_pattern.endswith("/**"):
+                    # `**` only matches directories for pathlib, so a pattern that
+                    # ends with `**` would never match a file
+                    patterns.append(f"{glob_pattern}/*")
+
                 license_files_for_glob = {
                     license_file.relative_to(package.root_dir)
-                    for license_file in sorted(package.root_dir.glob(glob_pattern))
+                    for pattern in patterns
+                    for license_file in sorted(package.root_dir.glob(pattern))
                     if license_file.is_file()
                 }
                 if not license_files_for_glob:
