@@ -628,6 +628,34 @@ def test_invert_extra(constraint: BaseConstraint, inverted: BaseConstraint) -> N
                 ),
             ),
         ),
+        (
+            MultiConstraint(Constraint("win", "!="), Constraint("linux", "!=")),
+            Constraint("win", "in"),
+            MultiConstraint(
+                Constraint("win", "!="),
+                Constraint("linux", "!="),
+                Constraint("win", "in"),
+            ),
+        ),
+        (
+            MultiConstraint(Constraint("arm", "!="), Constraint("aarch64", "!=")),
+            Constraint("arm", "not in"),
+            MultiConstraint(
+                Constraint("arm", "!="),
+                Constraint("aarch64", "!="),
+                Constraint("arm", "not in"),
+            ),
+        ),
+        (
+            MultiConstraint(Constraint("tegra", "in"), Constraint("rpi", "not in")),
+            Constraint("tegra", "not in"),
+            EmptyConstraint(),
+        ),
+        (
+            MultiConstraint(Constraint("linux", "!="), Constraint("win", "not in")),
+            Constraint("win32", "=="),
+            EmptyConstraint(),
+        ),
     ],
 )
 def test_intersect(
