@@ -155,6 +155,10 @@ def test_invalid_requirement(string: str, exception: str) -> None:
         'foo; python_abi == "3.14t" and platform_abi == "x"',
         'foo; "bar" in extras',
         'foo; platform_machine_family == "x"',
+        pytest.param(
+            "foo; " + " and ".join(['python_abi == "3.14t"'] * 500),
+            id="many unknown markers",
+        ),
     ],
 )
 def test_unknown_marker(string: str) -> None:
