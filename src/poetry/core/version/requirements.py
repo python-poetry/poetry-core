@@ -137,26 +137,34 @@ def parse_requirement(requirement_string: str) -> Requirement:
 
 
 def _is_unknown_marker(requirement_string: str, e: Exception) -> bool:
+    from lark import UnexpectedCharacters
     from lark import UnexpectedToken
 
-    if not (
-        isinstance(e, UnexpectedToken)
-        and "markers__MARKER_NAME" in e.expected
-        and e.token.value.replace(".", "_").isidentifier()
-        and e.token.value not in {"and", "or", "in", "not"}
-    ):
-        return False
-
     # The requirement is only considered valid otherwise if it can be parsed
-    # with a known marker name in place of the unknown one.
-    try:
-        Requirement(
-            requirement_string[: e.token.start_pos]
+    # with known marker names in place of the unknown ones.
+    error: Exception | None = e
+    while error:
+        if not (
+            isinstance(error, UnexpectedToken)
+            and "markers__MARKER_NAME" in error.expected
+            and error.token.value.replace(".", "_").isidentifier()
+            and error.token.value not in {"and", "or", "in", "not"}
+        ):
+            return False
+
+        requirement_string = (
+            requirement_string[: error.token.start_pos]
             + "platform_version"
-            + requirement_string[e.token.end_pos :]
+            + requirement_string[error.token.end_pos :]
         )
-    except UnknownMarkerError:
-        return True
+        try:
+            _parser.parse(requirement_string)
+            error = None
+        except (UnexpectedCharacters, UnexpectedToken) as next_error:
+            error = next_error
+
+    try:
+        Requirement(requirement_string)
     except ValueError:
         return False
     return True
