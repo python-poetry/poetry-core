@@ -180,6 +180,27 @@ def test_from_package_license_files_glob_patterns(
     )
 
 
+def test_from_package_license_files_glob_pattern_ending_with_double_star(
+    package: ProjectPackage, default_license_files: tuple[str, ...]
+) -> None:
+    package.license_files = ("sub/**",)
+
+    metadata = Metadata.from_package(package)
+
+    assert metadata.license_files == tuple(f"sub/{f}" for f in default_license_files)
+
+
+def test_from_package_license_files_glob_pattern_double_star(
+    package: ProjectPackage, default_license_files: tuple[str, ...]
+) -> None:
+    package.license_files = ("**",)
+
+    metadata = Metadata.from_package(package)
+
+    expected = set(default_license_files) | {f"sub/{f}" for f in default_license_files}
+    assert set(metadata.license_files) == expected
+
+
 def test_from_package_license_files_no_file_for_pattern(
     package: ProjectPackage, default_license_files: tuple[str, ...]
 ) -> None:
