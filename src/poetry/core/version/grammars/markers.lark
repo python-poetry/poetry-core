@@ -5,7 +5,8 @@ _atom: item | (L_PAREN marker R_PAREN)
 item: (MARKER_NAME MARKER_OP _marker_value) | (_marker_value MARKER_OP MARKER_NAME)
 _marker_value: SINGLE_QUOTED_STRING | ESCAPED_STRING
 
-MARKER_NAME: "implementation_version"
+MARKER_NAME: _MARKER_NAMES /(?![A-Za-z0-9_.])/
+_MARKER_NAMES: "implementation_version"
     | "platform_python_implementation"
     | "implementation_name"
     | "python_full_version"
