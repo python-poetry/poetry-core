@@ -212,7 +212,7 @@ class Link:
     def hashes(self) -> Mapping[str, str]:
         if self._hashes:
             return self._hashes
-        match = self._hash_re.search(self.url)
+        match = self._hash_re.search(urlparse.urlsplit(self.url).fragment)
         if match:
             return {match.group(1): match.group(2)}
         return {}

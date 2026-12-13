@@ -93,6 +93,32 @@ def test_package_link_hash(file_checksum: str) -> None:
     assert not link.metadata_hashes
 
 
+@pytest.mark.parametrize(
+    ("url", "expected"),
+    [
+        ("https://example.org/demo.whl?sha256=abcd", {}),
+        ("https://example.org/sha256=abcd/demo.whl", {}),
+        ("https://example.org/demo.whl?sha256=abcd#subdirectory=src", {}),
+        (
+            "https://example.org/demo.whl?sha256=abcd#sha256=1234",
+            {"sha256": "1234"},
+        ),
+        (
+            "https://example.org/sha256=abcd/demo.whl#sha256=1234",
+            {"sha256": "1234"},
+        ),
+        (
+            "https://example.org/demo.whl#subdirectory=src&sha256=1234",
+            {"sha256": "1234"},
+        ),
+    ],
+)
+def test_package_link_hash_only_from_fragment(
+    url: str, expected: dict[str, str]
+) -> None:
+    assert Link(url).hashes == expected
+
+
 def test_package_link_hashes(file_checksum: str) -> None:
     link = make_url(ext="whl", hashes={"sha256": file_checksum, "other": "1234"})
     assert link.hashes == {"sha256": file_checksum, "other": "1234"}
