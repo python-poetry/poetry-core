@@ -85,8 +85,18 @@ class Builder:
     def _apply_local_version_label(self) -> None:
         """Apply local version label from config settings to the poetry package version if present."""
         if local_version_label := self._config_settings.get("local-version"):
+            from poetry.core.constraints.version import Version
+            from poetry.core.version.exceptions import InvalidVersionError
+
+            try:
+                local = Version.parse(f"0+{local_version_label.strip()}").local
+            except InvalidVersionError:
+                raise ValueError(
+                    f"Invalid local version label: {local_version_label!r}"
+                ) from None
+
             self._poetry.package.version = self._poetry.package.version.replace(
-                local=local_version_label
+                local=local
             )
 
     def build(self, target_dir: Path | None) -> Path:
