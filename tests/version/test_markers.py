@@ -1616,11 +1616,19 @@ def test_validate(
     assert m.validate(environment) is expected
 
 
-def test_extra_membership_with_iterator() -> None:
-    marker = parse_marker("extra in 'a b c'")
+@pytest.mark.parametrize(
+    ("marker_string", "expected"),
+    [
+        ("extra in 'a b c'", True),
+        ("extra not in 'a b c'", False),
+        ("extra == 'a' or extra == 'b'", True),
+        ("extra != 'a' and extra != 'b'", False),
+    ],
+)
+def test_extra_membership_with_iterator(marker_string: str, expected: bool) -> None:
+    marker = parse_marker(marker_string)
 
-    assert marker.validate({"extra": iter(["b"])})
-    assert not marker.invert().validate({"extra": iter(["b"])})
+    assert marker.validate({"extra": iter(["b"])}) is expected
 
 
 @pytest.mark.parametrize(

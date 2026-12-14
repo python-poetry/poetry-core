@@ -306,7 +306,7 @@ class SingleMarkerLike(BaseMarker, ABC, Generic[SingleMarkerConstraint]):
                 extras = {extras}
             extras = {canonicalize_name(extra) for extra in extras}
 
-            def matches(constraint: BaseConstraint) -> bool:
+            def matches(constraint: BaseConstraint | VersionConstraint) -> bool:
                 assert isinstance(constraint, Constraint)
                 normalized_value = canonicalize_name(constraint.value)
                 if constraint.operator == "==":
@@ -320,7 +320,6 @@ class SingleMarkerLike(BaseMarker, ABC, Generic[SingleMarkerConstraint]):
                 return any(matches(c) for c in self._constraint.constraints)
             if isinstance(self._constraint, MultiConstraint):
                 return all(matches(c) for c in self._constraint.constraints)
-            assert isinstance(self._constraint, Constraint)
             return matches(self._constraint)
 
         # The type of constraint returned by the parser matches our constraint: either
@@ -592,11 +591,6 @@ class AtomicMultiMarker(SingleMarkerLike[MultiConstraint]):
     def complexity(self) -> tuple[int, int]:
         return len(self._constraint.constraints), 1
 
-    def validate(self, environment: Mapping[str, Any] | None) -> bool:
-        if self._name == "extra":
-            return self.expand().validate(environment)
-        return super().validate(environment)
-
     def invert(self) -> BaseMarker:
         return AtomicMarkerUnion(self._name, self._constraint.invert())
 
@@ -624,11 +618,6 @@ class AtomicMarkerUnion(SingleMarkerLike[UnionConstraint]):
     @property
     def complexity(self) -> tuple[int, int]:
         return len(self._constraint.constraints), 1
-
-    def validate(self, environment: Mapping[str, Any] | None) -> bool:
-        if self._name == "extra":
-            return self.expand().validate(environment)
-        return super().validate(environment)
 
     def invert(self) -> BaseMarker:
         return AtomicMultiMarker(self._name, self._constraint.invert())
