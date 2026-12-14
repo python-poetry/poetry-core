@@ -1584,6 +1584,17 @@ def test_multi_marker_removes_duplicates() -> None:
         ("extra != 'a' or extra == 'b'", {"extra": ("a", "b")}, True),
         ("extra != 'a' or extra == 'b'", {"extra": ("c", "d")}, True),
         ("extra != 'a' or extra == 'b'", {"extra": ("a", "c")}, False),
+        # Membership uses the same normalization and active extras as == and !=.
+        ("extra in 'a b c'", {"extra": "b"}, True),
+        ("extra in 'a b c'", {"extra": "d"}, False),
+        ("extra in 'a b c'", {"extra": ("b", "d")}, True),
+        ("extra not in 'a b c'", {"extra": ("b", "d")}, False),
+        ("extra not in 'a b c'", {"extra": ("d", "e")}, True),
+        ("extra in 'a b c'", {"extra": ()}, False),
+        ("extra not in 'a b c'", {"extra": ()}, True),
+        ("extra in 'a,Security.1'", {"extra": "security_1"}, True),
+        ("extra not in 'a,Security.1'", {"extra": "security_1"}, False),
+        ("extra in 'a b c'", {}, True),
         # extras starting with "in"
         ("extra == 'in1'", {"extra": ("in1",)}, True),
         ("extra == 'in1'", {"extra": ("other",)}, False),
@@ -1603,6 +1614,13 @@ def test_validate(
     m = parse_marker(marker_string)
 
     assert m.validate(environment) is expected
+
+
+def test_extra_membership_with_iterator() -> None:
+    marker = parse_marker("extra in 'a b c'")
+
+    assert marker.validate({"extra": iter(["b"])})
+    assert not marker.invert().validate({"extra": iter(["b"])})
 
 
 @pytest.mark.parametrize(
