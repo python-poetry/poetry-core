@@ -153,16 +153,25 @@ def parse_single_constraint(
         # the release with its last segment dropped, e.g. ``~=1.4.5`` becomes
         # ``1.5`` and ``~=0.0.0.5`` becomes ``0.0.1``. That is: bump the
         # second-to-last release segment and zero out the last one.
+        # Single-segment ``~=V`` and local versions ``~=V.N+local`` are invalid.
         parts = list(version.stable.release.to_parts())
         if len(parts) < 2:
-            high = version.stable.next_major()
-        else:
-            parts[-2] += 1
-            parts[-1] = 0
-            high = version.stable.__class__(
-                epoch=version.stable.epoch,
-                release=Release.from_parts(*parts),
+            raise ParseConstraintError(
+                f"Could not parse version constraint: {constraint}"
+                " (compatible release '~=' requires at least two version components)"
             )
+        if pep440 and version.local is not None:
+            raise ParseConstraintError(
+                f"Could not parse version constraint: {constraint}"
+                " (local version labels cannot be used with '~=' operator)"
+            )
+
+        parts[-2] += 1
+        parts[-1] = 0
+        high = version.stable.__class__(
+            epoch=version.stable.epoch,
+            release=Release.from_parts(*parts),
+        )
 
         return VersionRange(version, canon_max(high), include_min=True)
 
@@ -210,16 +219,26 @@ def parse_single_constraint(
                 f"Could not parse version constraint: {constraint}"
             ) from e
 
-        if op == "<":
-            return VersionRange(max=canon_max(version))
-        if op == "<=":
-            return VersionRange(max=version, include_max=True)
-        if op == ">":
-            return VersionRange(min=version)
-        if op == ">=":
+        if op in ("<", "<=", ">", ">="):
+            if pep440 and version.local is not None:
+                raise ParseConstraintError(
+                    f"Could not parse version constraint: {constraint}"
+                    f" (local version labels cannot be used with '{op}' operator)"
+                )
+            if op == "<":
+                return VersionRange(max=canon_max(version))
+            if op == "<=":
+                return VersionRange(max=version, include_max=True)
+            if op == ">":
+                return VersionRange(min=version)
             return VersionRange(min=version, include_min=True)
 
         if m.group("wildcard") is not None:
+            if pep440 and version.local is not None:
+                raise ParseConstraintError(
+                    f"Could not parse version constraint: {constraint}"
+                    " (wildcards are not allowed with local version labels)"
+                )
             return _make_x_constraint_range(
                 version=version,
                 invert=op == "!=",
