@@ -671,3 +671,12 @@ def test_parse_marker_constraint_does_allow_invalid_version_if_requested(
     constraint: str, expected: VersionConstraint
 ) -> None:
     assert parse_marker_version_constraint(constraint, pep440=False) == expected
+
+
+@pytest.mark.parametrize(
+    "constraint",
+    ["~=2", ">=1.0.*", "<1.0.*", "==1.0+local.*", ">=1.0+local", "~=2.0+local"],
+)
+def test_parse_constraint_rejects_invalid_pep440_forms(constraint: str) -> None:
+    with pytest.raises(ParseConstraintError):
+        parse_constraint(constraint)
