@@ -671,3 +671,67 @@ def test_parse_marker_constraint_does_allow_invalid_version_if_requested(
     constraint: str, expected: VersionConstraint
 ) -> None:
     assert parse_marker_version_constraint(constraint, pep440=False) == expected
+
+
+@pytest.mark.parametrize(
+    "constraint",
+    [
+        "~=2",
+        "~=1a1",
+        "~=2.dev0",
+        ">=1.0.0+local",
+        "<=1.0.0+local",
+        ">1.0.0+local",
+        "<1.0.0+local",
+        "~=1.0.0+local",
+        "==1.0+local.*",
+        "!=1.0+local.*",
+        "1.0+local.*",
+    ],
+)
+def test_parse_constraint_rejects_invalid_pep440_specifiers(constraint: str) -> None:
+    with pytest.raises(ParseConstraintError):
+        parse_constraint(constraint)
+
+
+@pytest.mark.parametrize(
+    ("constraint", "expected"),
+    [
+        (
+            "~=2.0",
+            VersionRange(
+                Version.from_parts(2, 0),
+                Version.from_parts(3, 0).first_devrelease(),
+                include_min=True,
+            ),
+        ),
+        ("==1.0+local", Version.from_parts(1, 0, local="local")),
+        (
+            "!=1.0+local",
+            VersionRange(max=Version.from_parts(1, 0, local="local")).union(
+                VersionRange(min=Version.from_parts(1, 0, local="local"))
+            ),
+        ),
+        (
+            "==1.0.*",
+            VersionRange(
+                Version.from_parts(1, 0).first_devrelease(),
+                Version.from_parts(1, 1).first_devrelease(),
+                include_min=True,
+            ),
+        ),
+        (
+            "!=1.0.*",
+            VersionRange(max=Version.from_parts(1, 0).first_devrelease()).union(
+                VersionRange(
+                    min=Version.from_parts(1, 1).first_devrelease(),
+                    include_min=True,
+                )
+            ),
+        ),
+    ],
+)
+def test_parse_constraint_allows_valid_pep440_local_and_tilde(
+    constraint: str, expected: VersionConstraint
+) -> None:
+    assert parse_constraint(constraint) == expected
