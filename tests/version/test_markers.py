@@ -9,6 +9,7 @@ import pytest
 from poetry.core.constraints.generic import UnionConstraint
 from poetry.core.constraints.generic import parse_constraint as parse_generic_constraint
 from poetry.core.constraints.version import parse_constraint as parse_version_constraint
+from poetry.core.packages.utils.utils import create_nested_marker
 from poetry.core.version.markers import AnyMarker
 from poetry.core.version.markers import AtomicMarkerUnion
 from poetry.core.version.markers import EmptyMarker
@@ -2930,3 +2931,78 @@ def test_merging_python_version_and_python_full_version(
 
     union = parse_marker(m).union(parse_marker(m2))
     assert str(union) == expected_union
+
+
+def test_many_exclusions_avoid_cnf_dnf_blowup() -> None:
+    """
+    Regression test for https://github.com/python-poetry/poetry/issues/11353.
+    """
+    exclusions = (
+        [f"!=3.10.{i}" for i in range(16)]
+        + [f"!=3.11.{i}" for i in range(11)]
+        + [f"!=3.12.{i}" for i in range(11)]
+        + [f"!=3.13.{i}" for i in range(11)]
+        + [f"!=3.14.{i}" for i in range(8)]
+        + ["!=3.15.0", "!=3.15.1"]
+    )
+    constraint_str = ",".join([*exclusions, "<3.16", ">=3.9.6"])
+    marker = parse_marker(
+        create_nested_marker("python_version", parse_version_constraint(constraint_str))
+    )
+
+    for version, expected in [
+        ("3.9.6", True),
+        ("3.12.11", True),
+        ("3.10.0", False),
+        ("3.13.0", False),
+        ("3.15.0", False),
+        ("3.9.5", False),
+        ("3.16.0", False),
+    ]:
+        env = {
+            "python_version": ".".join(version.split(".")[:2]),
+            "python_full_version": version,
+        }
+        assert marker.validate(env) is expected
+
+    linux_marker = marker.intersect(parse_marker('sys_platform == "linux"'))
+    assert linux_marker.validate(
+        {
+            "python_version": "3.12",
+            "python_full_version": "3.12.11",
+            "sys_platform": "linux",
+        }
+    )
+    assert not linux_marker.validate(
+        {
+            "python_version": "3.10",
+            "python_full_version": "3.10.0",
+            "sys_platform": "linux",
+        }
+    )
+
+    inverted = marker.invert()
+    assert not inverted.validate(
+        {"python_version": "3.12", "python_full_version": "3.12.11"}
+    )
+    assert inverted.validate(
+        {"python_version": "3.10", "python_full_version": "3.10.0"}
+    )
+    inverted_linux = inverted.intersect(parse_marker('sys_platform == "linux"'))
+    assert inverted_linux.validate(
+        {
+            "python_version": "3.10",
+            "python_full_version": "3.10.0",
+            "sys_platform": "linux",
+        }
+    )
+
+    assert marker.union(parse_marker('sys_platform == "win32"')).validate(
+        {
+            "python_version": "3.10",
+            "python_full_version": "3.10.0",
+            "sys_platform": "win32",
+        }
+    )
+    assert marker.without_extras() == marker
+    assert marker.only("python_version", "python_full_version") == marker
