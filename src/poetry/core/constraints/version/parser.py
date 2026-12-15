@@ -155,9 +155,15 @@ def parse_single_constraint(
         # second-to-last release segment and zero out the last one.
         # Single-segment ``~=V`` and local versions ``~=V.N+local`` are invalid.
         parts = list(version.stable.release.to_parts())
-        if len(parts) < 2 or (pep440 and version.local is not None):
+        if len(parts) < 2:
             raise ParseConstraintError(
                 f"Could not parse version constraint: {constraint}"
+                " (compatible release '~=' requires at least two version components)"
+            )
+        if pep440 and version.local is not None:
+            raise ParseConstraintError(
+                f"Could not parse version constraint: {constraint}"
+                " (local version labels cannot be used with '~=' operator)"
             )
 
         parts[-2] += 1
@@ -217,6 +223,7 @@ def parse_single_constraint(
             if pep440 and version.local is not None:
                 raise ParseConstraintError(
                     f"Could not parse version constraint: {constraint}"
+                    f" (local version labels cannot be used with '{op}' operator)"
                 )
             if op == "<":
                 return VersionRange(max=canon_max(version))
@@ -230,6 +237,7 @@ def parse_single_constraint(
             if pep440 and version.local is not None:
                 raise ParseConstraintError(
                     f"Could not parse version constraint: {constraint}"
+                    " (wildcards are not allowed with local version labels)"
                 )
             return _make_x_constraint_range(
                 version=version,

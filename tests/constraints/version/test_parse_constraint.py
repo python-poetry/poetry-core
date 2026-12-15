@@ -674,24 +674,33 @@ def test_parse_marker_constraint_does_allow_invalid_version_if_requested(
 
 
 @pytest.mark.parametrize(
-    "constraint",
+    ("constraint", "expected_reason"),
     [
-        "~=2",
-        "~=1a1",
-        "~=2.dev0",
-        ">=1.0.0+local",
-        "<=1.0.0+local",
-        ">1.0.0+local",
-        "<1.0.0+local",
-        "~=1.0.0+local",
-        "==1.0+local.*",
-        "!=1.0+local.*",
-        "1.0+local.*",
+        ("~=2", "compatible release '~=' requires at least two version components"),
+        ("~=1a1", "compatible release '~=' requires at least two version components"),
+        (
+            "~=2.dev0",
+            "compatible release '~=' requires at least two version components",
+        ),
+        (">=1.0.0+local", "local version labels cannot be used with '>=' operator"),
+        ("<=1.0.0+local", "local version labels cannot be used with '<=' operator"),
+        (">1.0.0+local", "local version labels cannot be used with '>' operator"),
+        ("<1.0.0+local", "local version labels cannot be used with '<' operator"),
+        ("~=1.0.0+local", "local version labels cannot be used with '~=' operator"),
+        ("==1.0+local.*", "wildcards are not allowed with local version labels"),
+        ("!=1.0+local.*", "wildcards are not allowed with local version labels"),
+        ("1.0+local.*", "wildcards are not allowed with local version labels"),
     ],
 )
-def test_parse_constraint_rejects_invalid_pep440_specifiers(constraint: str) -> None:
-    with pytest.raises(ParseConstraintError):
+def test_parse_constraint_rejects_invalid_pep440_specifiers(
+    constraint: str, expected_reason: str
+) -> None:
+    with pytest.raises(ParseConstraintError) as exc_info:
         parse_constraint(constraint)
+
+    message = str(exc_info.value)
+    assert message.startswith(f"Could not parse version constraint: {constraint}")
+    assert expected_reason in message
 
 
 @pytest.mark.parametrize(
