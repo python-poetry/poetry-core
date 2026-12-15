@@ -106,6 +106,7 @@ class WheelBuilder(Builder):
         target_dir: Path | None = None,
     ) -> Path:
         logger.info("Building wheel")
+        self._records.clear()
 
         target_dir = target_dir or self.default_target_dir
         if not target_dir.exists():
