@@ -149,6 +149,17 @@ def parse_single_constraint(
                 f"Could not parse version constraint: {constraint}"
             ) from e
 
+        if version.release.precision < 2:
+            raise ParseConstraintError(
+                f"Could not parse version constraint: {constraint} "
+                "(~= requires at least two release segments)"
+            )
+        if version.local is not None:
+            raise ParseConstraintError(
+                f"Could not parse version constraint: {constraint} "
+                "(local versions cannot be used with ~=)"
+            )
+
         # Per PEP 440, ``~=V.N`` is short for ``>=V.N, ==V.*``, where ``V`` is
         # the release with its last segment dropped, e.g. ``~=1.4.5`` becomes
         # ``1.5`` and ``~=0.0.0.5`` becomes ``0.0.1``. That is: bump the
@@ -209,6 +220,19 @@ def parse_single_constraint(
             raise ParseConstraintError(
                 f"Could not parse version constraint: {constraint}"
             ) from e
+
+        if m.group("wildcard") is not None and op not in (None, "=", "==", "!="):
+            raise ParseConstraintError(
+                f"Could not parse version constraint: {constraint} "
+                "(.* suffix can only be used with == or !=)"
+            )
+        if version.local is not None and (
+            op in ("<", "<=", ">", ">=", "<>") or m.group("wildcard") is not None
+        ):
+            raise ParseConstraintError(
+                f"Could not parse version constraint: {constraint} "
+                "(local versions can only be used with == or !=)"
+            )
 
         if op == "<":
             return VersionRange(max=canon_max(version))
