@@ -192,9 +192,13 @@ def convert_markers(marker: BaseMarker) -> ConvertedMarkers:
     from poetry.core.version.markers import MarkerUnion
     from poetry.core.version.markers import MultiMarker
     from poetry.core.version.markers import SingleMarker
+    from poetry.core.version.markers import _MarkerTooComplexError
 
     requirements: ConvertedMarkers = {}
-    marker = dnf(marker)
+    try:
+        marker = dnf(marker)
+    except _MarkerTooComplexError:
+        return {}
     conjunctions = marker.markers if isinstance(marker, MarkerUnion) else [marker]
     group_count = len(conjunctions)
 

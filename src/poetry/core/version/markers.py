@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import functools
 import itertools
+import math
 import re
 import threading
 
@@ -1201,6 +1202,15 @@ def detect_recursion(func: Callable[..., BaseMarker]) -> Callable[..., BaseMarke
     return decorated
 
 
+class _MarkerTooComplexError(Exception):
+    pass
+
+
+_MAX_RAW_PRODUCT_SIZE = 1_000_000
+_MAX_UNIQUE_PRODUCT_SIZE = 4_096
+_MAX_FALLBACK_SIMPLIFY_LEN = 256
+
+
 @detect_recursion
 def intersection(*markers: BaseMarker) -> BaseMarker:
     # Sometimes normalization makes it more complicated instead of simple
@@ -1212,7 +1222,19 @@ def intersection(*markers: BaseMarker) -> BaseMarker:
     ):
         unnormalized = unnormalized.markers[0]
 
-    disjunction = dnf(unnormalized)
+    try:
+        disjunction = dnf(unnormalized)
+    except (RecursionError, _MarkerTooComplexError):
+        if (
+            isinstance(unnormalized, MultiMarker)
+            and len(unnormalized.markers) > _MAX_FALLBACK_SIMPLIFY_LEN
+        ):
+            return unnormalized
+        try:
+            return MultiMarker.of(*markers)
+        except (RecursionError, _MarkerTooComplexError):
+            return unnormalized
+
     if not isinstance(disjunction, MarkerUnion):
         return disjunction
 
@@ -1220,7 +1242,7 @@ def intersection(*markers: BaseMarker) -> BaseMarker:
         conjunction = cnf(disjunction)
         if not isinstance(conjunction, MultiMarker):
             return conjunction
-    except RecursionError:
+    except (RecursionError, _MarkerTooComplexError):
         candidates = [disjunction, unnormalized]
     else:
         candidates = [disjunction, conjunction, unnormalized]
@@ -1239,7 +1261,19 @@ def union(*markers: BaseMarker) -> BaseMarker:
     ):
         unnormalized = unnormalized.markers[0]
 
-    conjunction = cnf(unnormalized)
+    try:
+        conjunction = cnf(unnormalized)
+    except (RecursionError, _MarkerTooComplexError):
+        if (
+            isinstance(unnormalized, MarkerUnion)
+            and len(unnormalized.markers) > _MAX_FALLBACK_SIMPLIFY_LEN
+        ):
+            return unnormalized
+        try:
+            return MarkerUnion.of(*markers)
+        except (RecursionError, _MarkerTooComplexError):
+            return unnormalized
+
     if not isinstance(conjunction, MultiMarker):
         return conjunction
 
@@ -1247,7 +1281,7 @@ def union(*markers: BaseMarker) -> BaseMarker:
         disjunction = dnf(conjunction)
         if not isinstance(disjunction, MarkerUnion):
             return disjunction
-    except RecursionError:
+    except (RecursionError, _MarkerTooComplexError):
         candidates = [conjunction, unnormalized]
     else:
         candidates = [disjunction, conjunction, unnormalized]
@@ -1262,10 +1296,18 @@ def _unique_product(
     Returns an itertools.product of the sub_marker_lists
     without duplicates (and equivalents) removed while maintaining order.
     """
-    unique_sets = set()
+    if (
+        math.prod(len(sub_markers) for sub_markers in sub_marker_lists)
+        > _MAX_RAW_PRODUCT_SIZE
+    ):
+        raise _MarkerTooComplexError
+
+    unique_sets: set[frozenset[BaseMarker]] = set()
     for sub_marker_list in itertools.product(*sub_marker_lists):
         sub_marker_set = frozenset(sub_marker_list)
         if sub_marker_set not in unique_sets:
+            if len(unique_sets) >= _MAX_UNIQUE_PRODUCT_SIZE:
+                raise _MarkerTooComplexError
             unique_sets.add(sub_marker_set)
             yield sub_marker_list
 

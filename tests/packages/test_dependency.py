@@ -447,3 +447,31 @@ def test_mutable_attributes_not_in_hash(attr_name: str, value: str) -> None:
 
     assert value != ref_value
     assert hash(dependency) == ref_hash
+
+
+def test_python_versions_with_many_exclusions() -> None:
+    exclusions = (
+        [f"!=3.10.{i}" for i in range(16)]
+        + [f"!=3.11.{i}" for i in range(11)]
+        + [f"!=3.12.{i}" for i in range(11)]
+        + [f"!=3.13.{i}" for i in range(11)]
+        + [f"!=3.14.{i}" for i in range(8)]
+        + ["!=3.15.0", "!=3.15.1"]
+    )
+    dependency = Dependency("pip-licenses", "6.0.2")
+    dependency.python_versions = ",".join([*exclusions, "<3.16", ">=3.9.6"])
+
+    for version, expected in [
+        ("3.9.6", True),
+        ("3.12.11", True),
+        ("3.10.0", False),
+        ("3.13.0", False),
+        ("3.15.0", False),
+        ("3.9.5", False),
+        ("3.16.0", False),
+    ]:
+        env = {
+            "python_version": ".".join(version.split(".")[:2]),
+            "python_full_version": version,
+        }
+        assert dependency.marker.validate(env) is expected
