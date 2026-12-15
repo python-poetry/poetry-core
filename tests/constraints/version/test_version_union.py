@@ -119,6 +119,9 @@ def test_excludes_single_wildcard_range_basics(
         ("2.0.post1", "2.0.post2.dev1", False),
         ("2.0.post0", "2.0.post2.dev0", False),
         ("2.0.post1", "2.0.post1.dev0", False),
+        # epochs
+        ("1!1.2", "1!1.3.dev0", True),
+        ("1.2", "1!1.3.dev0", False),
     ],
 )
 def test_excludes_single_wildcard_range(max: str, min: str, expected: bool) -> None:
@@ -153,6 +156,10 @@ def test_excludes_single_wildcard_range(max: str, min: str, expected: bool) -> N
         ("!=2.0.post1.*", "!=2.0.post1.*"),
         ("!=2.1.post0.*", "!=2.1.post0.*"),
         ("<1 || >=2.dev0", "!=1.*"),
+        # wildcard exclusions with an epoch
+        ("!=1!1.*", "!=1!1.*"),
+        ("!=1!1.2.*", "!=1!1.2.*"),
+        ("!=1!2.0.post1.*", "!=1!2.0.post1.*"),
     ],
 )
 def test_str(version: str, expected: str) -> None:

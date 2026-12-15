@@ -57,6 +57,12 @@ def test_to_pep_508_wilcard() -> None:
     assert result == "Django"
 
 
+def test_to_pep_508_wildcard_with_epoch() -> None:
+    dependency = Dependency("foo", "==1!2.0.*")
+
+    assert dependency.to_pep_508() == "foo (==1!2.0.*)"
+
+
 def test_to_pep_508_in_extras() -> None:
     dependency = Dependency("Django", "^1.23")
     dependency._in_extras = [canonicalize_name("foo")]
@@ -110,6 +116,7 @@ def test_to_pep_508_in_extras_parsed() -> None:
         ("!=1.2.3", "!=1.2.3"),
         ("!=1.2.*", "!=1.2.*"),
         ("<2.0 || >=2.1.dev0", "!=2.0.*"),
+        ("!=1!2.0.*", "!=1!2.0.*"),
     ],
 )
 def test_to_pep_508_with_excluded_versions(exclusion: str, expected: str) -> None:
