@@ -2980,6 +2980,13 @@ def test_many_exclusions_avoid_cnf_dnf_blowup() -> None:
             "sys_platform": "linux",
         }
     )
+    assert not linux_marker.validate(
+        {
+            "python_version": "3.12",
+            "python_full_version": "3.12.11",
+            "sys_platform": "win32",
+        }
+    )
 
     inverted = marker.invert()
     assert not inverted.validate(
@@ -2996,13 +3003,67 @@ def test_many_exclusions_avoid_cnf_dnf_blowup() -> None:
             "sys_platform": "linux",
         }
     )
-
-    assert marker.union(parse_marker('sys_platform == "win32"')).validate(
+    assert not inverted_linux.validate(
         {
             "python_version": "3.10",
             "python_full_version": "3.10.0",
             "sys_platform": "win32",
         }
     )
+
+    win32_or_marker = marker.union(parse_marker('sys_platform == "win32"'))
+    assert win32_or_marker.validate(
+        {
+            "python_version": "3.10",
+            "python_full_version": "3.10.0",
+            "sys_platform": "win32",
+        }
+    )
+    assert not win32_or_marker.validate(
+        {
+            "python_version": "3.10",
+            "python_full_version": "3.10.0",
+            "sys_platform": "linux",
+        }
+    )
     assert marker.without_extras() == marker
     assert marker.only("python_version", "python_full_version") == marker
+
+
+def test_convert_markers_too_complex_returns_empty() -> None:
+    from poetry.core.packages.dependency import Dependency
+    from poetry.core.packages.utils.utils import convert_markers
+
+    exclusions = [f"!=3.10.{i}" for i in range(30)]
+    constraint_str = ",".join([*exclusions, "<3.16", ">=3.9.6"])
+    marker = parse_marker(
+        create_nested_marker("python_version", parse_version_constraint(constraint_str))
+    )
+    inverted = marker.invert()
+    assert convert_markers(inverted) == {}
+
+    dep = Dependency("demo", "1.0")
+    dep.marker = inverted
+    assert dep.marker == inverted
+    assert dep.python_versions == "*"
+
+
+def test_large_union_and_intersection_skip_quadratic_fallback() -> None:
+    from poetry.core.version.markers import intersection
+    from poetry.core.version.markers import union
+
+    and_clauses = [
+        parse_marker(f'python_version == "3.10" and sys_platform == "p{i}"')
+        for i in range(300)
+    ]
+    unioned = union(*and_clauses)
+    assert isinstance(unioned, MarkerUnion)
+    assert len(unioned.markers) == 300
+
+    or_clauses = [
+        parse_marker(f'python_version == "3.10" or sys_platform == "p{i}"')
+        for i in range(300)
+    ]
+    intersected = intersection(*or_clauses)
+    assert isinstance(intersected, MultiMarker)
+    assert len(intersected.markers) == 300

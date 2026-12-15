@@ -1208,6 +1208,7 @@ class _MarkerTooComplexError(Exception):
 
 _MAX_RAW_PRODUCT_SIZE = 1_000_000
 _MAX_UNIQUE_PRODUCT_SIZE = 4_096
+_MAX_FALLBACK_SIMPLIFY_LEN = 256
 
 
 @detect_recursion
@@ -1224,6 +1225,11 @@ def intersection(*markers: BaseMarker) -> BaseMarker:
     try:
         disjunction = dnf(unnormalized)
     except (RecursionError, _MarkerTooComplexError):
+        if (
+            isinstance(unnormalized, MultiMarker)
+            and len(unnormalized.markers) > _MAX_FALLBACK_SIMPLIFY_LEN
+        ):
+            return unnormalized
         try:
             return MultiMarker.of(*markers)
         except (RecursionError, _MarkerTooComplexError):
@@ -1258,6 +1264,11 @@ def union(*markers: BaseMarker) -> BaseMarker:
     try:
         conjunction = cnf(unnormalized)
     except (RecursionError, _MarkerTooComplexError):
+        if (
+            isinstance(unnormalized, MarkerUnion)
+            and len(unnormalized.markers) > _MAX_FALLBACK_SIMPLIFY_LEN
+        ):
+            return unnormalized
         try:
             return MarkerUnion.of(*markers)
         except (RecursionError, _MarkerTooComplexError):
