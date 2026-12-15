@@ -700,6 +700,10 @@ def test_is_single_wildcard_range_include_min_include_max(
         ("0.dev0", "0", False),
         ("0.dev0", "0.0", False),
         ("0.0.dev0", "0", False),
+        # epochs
+        ("1!1.2.dev0", "1!1.3", True),
+        ("1.2.dev0", "1!1.3", False),
+        ("1!1.2.dev0", "2!1.3", False),
     ],
 )
 def test_is_single_wildcard_range(
@@ -731,6 +735,11 @@ def test_is_single_wildcard_range(
         ("2.0.post1.*", "==2.0.post1.*"),
         ("2.1.post0.*", "==2.1.post0.*"),
         (">=1.dev0,<2", "==1.*"),
+        # wildcard ranges with an epoch
+        ("1!1.*", "==1!1.*"),
+        ("1!1.2.*", "==1!1.2.*"),
+        ("1!2.0.post1.*", "==1!2.0.post1.*"),
+        (">=1.2.dev0,<1!1.3", ">=1.2.dev0,<1!1.3"),
     ],
 )
 def test_str(version: str, expected: str) -> None:
