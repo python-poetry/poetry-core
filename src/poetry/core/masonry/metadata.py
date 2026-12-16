@@ -1,11 +1,15 @@
 from __future__ import annotations
 
+from email.errors import MessageError
+from email.headerregistry import Address
 from typing import TYPE_CHECKING
 
 from poetry.core.utils.helpers import readme_content_type
+from poetry.core.utils.patterns import AUTHOR_REGEX
 
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
     from pathlib import Path
 
     from packaging.utils import NormalizedName
@@ -83,8 +87,9 @@ class Metadata:
 
         meta.keywords = ",".join(package.keywords)
         meta.home_page = package.homepage or package.repository_url
-        meta.author = package.author_name
-        meta.author_email = package.author_email
+        meta.author, meta.author_email = cls._format_participants(
+            package.authors, "author"
+        )
 
         if package.license:
             assert package.license_expression is None
@@ -101,8 +106,9 @@ class Metadata:
         meta.classifiers = tuple(package.all_classifiers)
 
         # Version 1.2
-        meta.maintainer = package.maintainer_name
-        meta.maintainer_email = package.maintainer_email
+        meta.maintainer, meta.maintainer_email = cls._format_participants(
+            package.maintainers, "maintainer"
+        )
 
         # Requires python
         if package.requires_python != "*":
@@ -129,6 +135,64 @@ class Metadata:
         )
 
         return meta
+
+    @staticmethod
+    def _is_bare_email(value: str) -> bool:
+        if "@" not in value or any(ch.isspace() for ch in value):
+            return False
+        try:
+            address = Address(addr_spec=value)
+        except (ValueError, IndexError, MessageError):
+            return False
+        return bool(address.username and address.domain)
+
+    @classmethod
+    def _parse_participant(cls, entry: str, role: str) -> tuple[str | None, str | None]:
+        if "\r" in entry or "\n" in entry:
+            raise ValueError(
+                f"Invalid {role} string. Must be in the format: "
+                "John Smith <john@example.com>"
+            )
+
+        m = AUTHOR_REGEX.match(entry)
+        if m is None:
+            raise ValueError(
+                f"Invalid {role} string. Must be in the format: "
+                "John Smith <john@example.com>"
+            )
+
+        name = m.group("name")
+        email = m.group("email")
+        if email is None and cls._is_bare_email(name):
+            return None, name
+        return name, email
+
+    @classmethod
+    def _format_participants(
+        cls, participants: Sequence[str], role: str
+    ) -> tuple[str | None, str | None]:
+        if not participants:
+            return None, None
+
+        if len(participants) == 1:
+            return cls._parse_participant(participants[0], role)
+
+        names: list[str] = []
+        emails: list[str] = []
+        for entry in participants:
+            name, email = cls._parse_participant(entry, role)
+            if name and email:
+                try:
+                    formatted = str(Address(display_name=name, addr_spec=email))
+                except (ValueError, IndexError, MessageError):
+                    formatted = f"{name} <{email}>"
+                emails.append(formatted)
+            elif email:
+                emails.append(email)
+            elif name:
+                names.append(name)
+
+        return ", ".join(names) or None, ", ".join(emails) or None
 
     @classmethod
     def _license_files_from_package(cls, package: ProjectPackage) -> set[Path]:
