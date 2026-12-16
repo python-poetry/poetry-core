@@ -245,38 +245,36 @@ class Package(PackageSpecification):
         self._version = version
 
     def _get_author(self) -> dict[str, str | None]:
-        if not self.authors:
-            return {"name": None, "email": None}
-
-        m = AUTHOR_REGEX.match(self.authors[0])
-
-        if m is None:
-            raise ValueError(
-                "Invalid author string. Must be in the format: "
-                "John Smith <john@example.com>"
-            )
-
-        name = m.group("name")
-        email = m.group("email")
-
-        return {"name": name, "email": email}
+        return self._get_people(self.authors, "author")
 
     def _get_maintainer(self) -> dict[str, str | None]:
-        if not self.maintainers:
-            return {"name": None, "email": None}
+        return self._get_people(self.maintainers, "maintainer")
 
-        m = AUTHOR_REGEX.match(self.maintainers[0])
+    @staticmethod
+    def _get_people(people: list[str], kind: str) -> dict[str, str | None]:
+        # Core metadata has a single Author/Author-email (and Maintainer)
+        # header, so all entries are joined into comma-separated lists
+        # instead of dropping everyone after the first.
+        names: list[str] = []
+        emails: list[str] = []
 
-        if m is None:
-            raise ValueError(
-                "Invalid maintainer string. Must be in the format: "
-                "John Smith <john@example.com>"
-            )
+        for person in people:
+            m = AUTHOR_REGEX.match(person)
 
-        name = m.group("name")
-        email = m.group("email")
+            if m is None:
+                raise ValueError(
+                    f"Invalid {kind} string. Must be in the format: "
+                    "John Smith <john@example.com>"
+                )
 
-        return {"name": name, "email": email}
+            names.append(m.group("name"))
+            if email := m.group("email"):
+                emails.append(email)
+
+        return {
+            "name": ", ".join(names) or None,
+            "email": ", ".join(emails) or None,
+        }
 
     @property
     def python_versions(self) -> str:
