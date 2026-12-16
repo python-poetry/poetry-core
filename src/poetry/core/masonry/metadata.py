@@ -1,16 +1,23 @@
 from __future__ import annotations
 
+import re
+
 from typing import TYPE_CHECKING
 
+from poetry.core.utils.helpers import parse_person
 from poetry.core.utils.helpers import readme_content_type
 
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
     from pathlib import Path
 
     from packaging.utils import NormalizedName
 
     from poetry.core.packages.project_package import ProjectPackage
+
+
+_EMAIL_SPECIALS_RE = re.compile(r'[()<>\[\]:;@\\,"]')
 
 
 class Metadata:
@@ -83,8 +90,7 @@ class Metadata:
 
         meta.keywords = ",".join(package.keywords)
         meta.home_page = package.homepage or package.repository_url
-        meta.author = package.author_name
-        meta.author_email = package.author_email
+        meta.author, meta.author_email = cls._format_people(package.authors, "author")
 
         if package.license:
             assert package.license_expression is None
@@ -101,8 +107,9 @@ class Metadata:
         meta.classifiers = tuple(package.all_classifiers)
 
         # Version 1.2
-        meta.maintainer = package.maintainer_name
-        meta.maintainer_email = package.maintainer_email
+        meta.maintainer, meta.maintainer_email = cls._format_people(
+            package.maintainers, "maintainer"
+        )
 
         # Requires python
         if package.requires_python != "*":
@@ -129,6 +136,29 @@ class Metadata:
         )
 
         return meta
+
+    @staticmethod
+    def _format_people(
+        people: Sequence[str], role: str
+    ) -> tuple[str | None, str | None]:
+        names: list[str] = []
+        emails: list[str] = []
+        single_person = len(people) == 1
+        for person in people:
+            name, email = parse_person(person, role)
+            if name:
+                names.append(name)
+            if email:
+                if single_person or not name:
+                    emails.append(email)
+                else:
+                    if _EMAIL_SPECIALS_RE.search(name):
+                        escaped = name.replace("\\", "\\\\").replace('"', '\\"')
+                        formatted_name = f'"{escaped}"'
+                    else:
+                        formatted_name = name
+                    emails.append(f"{formatted_name} <{email}>")
+        return ", ".join(names) or None, ", ".join(emails) or None
 
     @classmethod
     def _license_files_from_package(cls, package: ProjectPackage) -> set[Path]:
