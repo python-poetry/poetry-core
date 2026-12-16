@@ -436,6 +436,26 @@ def test_default_src_with_excluded_data(mocker: MockerFixture) -> None:
         assert "my_package/data/sub_data/data3.txt" in names
 
 
+def test_wheel_streams_package_files(tmp_path: Path, mocker: MockerFixture) -> None:
+    builder = WheelBuilder(Factory().create_poetry(fixtures_dir / "module1"))
+    source = tmp_path / "weights.bin"
+    data = bytes(range(256)) * 100
+    source.write_bytes(data)
+
+    archive = tmp_path / "archive.whl"
+    with source.open("rb") as src, zipfile.ZipFile(archive, "w") as wheel:
+        read = mocker.spy(src, "read")
+        seek = mocker.spy(src, "seek")
+        mocker.patch.object(Path, "open", return_value=src)
+        builder._add_file(wheel, source, Path(source.name))
+
+    seek.assert_not_called()
+    assert all(call.args and call.args[0] > 0 for call in read.call_args_list)
+    with zipfile.ZipFile(archive) as wheel:
+        assert wheel.read(source.name) == data
+        assert wheel.getinfo(source.name).compress_type == zipfile.ZIP_DEFLATED
+
+
 def test_wheel_file_is_closed(monkeypatch: MonkeyPatch) -> None:
     """Confirm that wheel zip files are explicitly closed."""
 

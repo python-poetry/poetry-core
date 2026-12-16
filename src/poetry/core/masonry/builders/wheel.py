@@ -459,28 +459,26 @@ for t in packaging_tags.sys_tags():
         zinfo = zipfile.ZipInfo(rel_path_name, self._zipfile_date_time)
 
         # Normalize permission bits to either 755 (executable) or 644
-        st_mode = full_path.stat().st_mode
-        new_mode = normalize_file_permissions(st_mode)
+        file_stat = full_path.stat()
+        new_mode = normalize_file_permissions(file_stat.st_mode)
         zinfo.external_attr = (new_mode & 0xFFFF) << 16  # Unix attributes
 
-        if stat.S_ISDIR(st_mode):
+        if stat.S_ISDIR(file_stat.st_mode):
             zinfo.external_attr |= 0x10  # MS-DOS directory flag
 
+        # Let zipfile choose the ZIP64 header before writing the first chunk.
+        zinfo.file_size = file_stat.st_size
+        zinfo.compress_type = zipfile.ZIP_DEFLATED
+
         hashsum = hashlib.sha256()
-        with full_path.open("rb") as src:
-            while True:
-                buf = src.read(1024 * 8)
-                if not buf:
-                    break
+        with full_path.open("rb") as src, wheel.open(zinfo, "w") as dest:
+            while buf := src.read(1024 * 8):
                 hashsum.update(buf)
+                dest.write(buf)
 
-            src.seek(0)
-            wheel.writestr(zinfo, src.read(), compress_type=zipfile.ZIP_DEFLATED)
-
-        size = full_path.stat().st_size
         hash_digest = urlsafe_b64encode(hashsum.digest()).decode("ascii").rstrip("=")
 
-        self._records.append((rel_path_name, hash_digest, size))
+        self._records.append((rel_path_name, hash_digest, zinfo.file_size))
 
     @contextlib.contextmanager
     def _write_to_zip(
