@@ -251,7 +251,7 @@ class Package(PackageSpecification):
         return self._get_people(self.maintainers, "maintainer")
 
     @staticmethod
-    def _get_people(people: list[str], kind: str) -> dict[str, str | None]:
+    def _get_people(people: Sequence[str], kind: str) -> dict[str, str | None]:
         # Core metadata has a single Author/Author-email (and Maintainer)
         # header, so all entries are joined into comma-separated lists
         # instead of dropping everyone after the first.
