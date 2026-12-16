@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from email.errors import MessageError
 from email.headerregistry import Address
 from typing import TYPE_CHECKING
 
@@ -136,39 +137,59 @@ class Metadata:
         return meta
 
     @staticmethod
+    def _is_bare_email(value: str) -> bool:
+        if "@" not in value or any(ch.isspace() for ch in value):
+            return False
+        try:
+            address = Address(addr_spec=value)
+        except (ValueError, IndexError, MessageError):
+            return False
+        return bool(address.username and address.domain)
+
+    @classmethod
+    def _parse_participant(cls, entry: str, role: str) -> tuple[str | None, str | None]:
+        if "\r" in entry or "\n" in entry:
+            raise ValueError(
+                f"Invalid {role} string. Must be in the format: "
+                "John Smith <john@example.com>"
+            )
+
+        m = AUTHOR_REGEX.match(entry)
+        if m is None:
+            raise ValueError(
+                f"Invalid {role} string. Must be in the format: "
+                "John Smith <john@example.com>"
+            )
+
+        name = m.group("name")
+        email = m.group("email")
+        if email is None and cls._is_bare_email(name):
+            return None, name
+        return name, email
+
+    @classmethod
     def _format_participants(
-        participants: Sequence[str], role: str
+        cls, participants: Sequence[str], role: str
     ) -> tuple[str | None, str | None]:
         if not participants:
             return None, None
 
         if len(participants) == 1:
-            m = AUTHOR_REGEX.match(participants[0])
-            if m is None:
-                raise ValueError(
-                    f"Invalid {role} string. Must be in the format: "
-                    "John Smith <john@example.com>"
-                )
-            return m.group("name"), m.group("email")
+            return cls._parse_participant(participants[0], role)
 
         names: list[str] = []
         emails: list[str] = []
         for entry in participants:
-            m = AUTHOR_REGEX.match(entry)
-            if m is None:
-                raise ValueError(
-                    f"Invalid {role} string. Must be in the format: "
-                    "John Smith <john@example.com>"
-                )
-            name = m.group("name")
-            email = m.group("email")
-            if email:
+            name, email = cls._parse_participant(entry, role)
+            if name and email:
                 try:
                     formatted = str(Address(display_name=name, addr_spec=email))
-                except (ValueError, IndexError):
+                except (ValueError, IndexError, MessageError):
                     formatted = f"{name} <{email}>"
                 emails.append(formatted)
-            else:
+            elif email:
+                emails.append(email)
+            elif name:
                 names.append(name)
 
         return ", ".join(names) or None, ", ".join(emails) or None
