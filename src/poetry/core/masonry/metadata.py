@@ -1,11 +1,14 @@
 from __future__ import annotations
 
+from email.utils import parseaddr
 from typing import TYPE_CHECKING
 
 from poetry.core.utils.helpers import readme_content_type
+from poetry.core.utils.patterns import AUTHOR_REGEX
 
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
     from pathlib import Path
 
     from packaging.utils import NormalizedName
@@ -83,8 +86,7 @@ class Metadata:
 
         meta.keywords = ",".join(package.keywords)
         meta.home_page = package.homepage or package.repository_url
-        meta.author = package.author_name
-        meta.author_email = package.author_email
+        meta.author, meta.author_email = cls._format_people(package.authors, "author")
 
         if package.license:
             assert package.license_expression is None
@@ -101,8 +103,9 @@ class Metadata:
         meta.classifiers = tuple(package.all_classifiers)
 
         # Version 1.2
-        meta.maintainer = package.maintainer_name
-        meta.maintainer_email = package.maintainer_email
+        meta.maintainer, meta.maintainer_email = cls._format_people(
+            package.maintainers, "maintainer"
+        )
 
         # Requires python
         if package.requires_python != "*":
@@ -129,6 +132,28 @@ class Metadata:
         )
 
         return meta
+
+    @staticmethod
+    def _format_people(
+        people: Sequence[str], role: str
+    ) -> tuple[str | None, str | None]:
+        names: list[str] = []
+        emails: list[str] = []
+        for person in people:
+            match = AUTHOR_REGEX.match(person)
+            if match is None:
+                raise ValueError(
+                    f"Invalid {role} string. Must be in the format: "
+                    "John Smith <john@example.com>"
+                )
+            name, email = match.group("name"), match.group("email")
+            if email:
+                emails.append(f"{name} <{email}>")
+            elif "@" in name and parseaddr(name)[1] == name:
+                emails.append(name)
+            else:
+                names.append(name)
+        return ", ".join(names) or None, ", ".join(emails) or None
 
     @classmethod
     def _license_files_from_package(cls, package: ProjectPackage) -> set[Path]:

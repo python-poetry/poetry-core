@@ -239,3 +239,21 @@ def test_from_package_readme_issues(
         Metadata.from_package(package)
 
     assert str(e.value) == message
+
+
+def test_multiple_authors_and_maintainers(package: ProjectPackage) -> None:
+    package.authors = [
+        "Alice Example <alice@example.com>",
+        "Bob Example <bob@example.com>",
+        "Name Only",
+        "email-only@example.com",
+    ]
+    package.maintainers = ["Carol Example <carol@example.com>", "Dave Example"]
+    metadata = Metadata.from_package(package)
+    assert metadata.author == "Name Only"
+    assert metadata.author_email == (
+        "Alice Example <alice@example.com>, Bob Example <bob@example.com>, "
+        "email-only@example.com"
+    )
+    assert metadata.maintainer == "Dave Example"
+    assert metadata.maintainer_email == "Carol Example <carol@example.com>"
