@@ -1,10 +1,11 @@
 from __future__ import annotations
 
-from email.utils import parseaddr
+import re
+
 from typing import TYPE_CHECKING
 
+from poetry.core.utils.helpers import parse_person
 from poetry.core.utils.helpers import readme_content_type
-from poetry.core.utils.patterns import AUTHOR_REGEX
 
 
 if TYPE_CHECKING:
@@ -14,6 +15,9 @@ if TYPE_CHECKING:
     from packaging.utils import NormalizedName
 
     from poetry.core.packages.project_package import ProjectPackage
+
+
+_EMAIL_SPECIALS_RE = re.compile(r'[()<>\[\]:;@\\,"]')
 
 
 class Metadata:
@@ -139,20 +143,21 @@ class Metadata:
     ) -> tuple[str | None, str | None]:
         names: list[str] = []
         emails: list[str] = []
+        single_person = len(people) == 1
         for person in people:
-            match = AUTHOR_REGEX.match(person)
-            if match is None:
-                raise ValueError(
-                    f"Invalid {role} string. Must be in the format: "
-                    "John Smith <john@example.com>"
-                )
-            name, email = match.group("name"), match.group("email")
-            if email:
-                emails.append(f"{name} <{email}>")
-            elif "@" in name and parseaddr(name)[1] == name:
-                emails.append(name)
-            else:
+            name, email = parse_person(person, role)
+            if name:
                 names.append(name)
+            if email:
+                if single_person or not name:
+                    emails.append(email)
+                else:
+                    if _EMAIL_SPECIALS_RE.search(name):
+                        escaped = name.replace("\\", "\\\\").replace('"', '\\"')
+                        formatted_name = f'"{escaped}"'
+                    else:
+                        formatted_name = name
+                    emails.append(f"{formatted_name} <{email}>")
         return ", ".join(names) or None, ", ".join(emails) or None
 
     @classmethod

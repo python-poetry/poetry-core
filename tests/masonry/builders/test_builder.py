@@ -111,8 +111,8 @@ def test_get_metadata_content(project: str) -> None:
     assert parsed["Name"] == "my-package"
     assert parsed["Version"] == "1.2.3"
     assert parsed["Summary"] == "Some description."
-    assert parsed["Author"] is None
-    assert parsed["Author-email"] == "Sébastien Eustace <sebastien@eustace.io>"
+    assert parsed["Author"] == "Sébastien Eustace"
+    assert parsed["Author-email"] == "sebastien@eustace.io"
     assert parsed["Keywords"] == "packaging,dependency,poetry"
     assert parsed["Requires-Python"] == ">=3.6,<4.0"
     if project == "complete_new":
