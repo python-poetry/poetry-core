@@ -11,6 +11,7 @@ import subprocess
 import sys
 import sysconfig
 import tempfile
+import warnings
 import zipfile
 
 from base64 import urlsafe_b64encode
@@ -434,20 +435,29 @@ for t in packaging_tags.sys_tags():
         return output.strip().splitlines()
 
     @staticmethod
-    def _select_sys_tag(tags: list[str]) -> str:
-        """Select the most specific tag from the given sys_tags.
+    def _warn_on_native_linux_tag(platform_tag: str) -> None:
+        """Warn that a native linux_* tag is not accepted by PyPI.
 
-        Since packaging 26.3, the native linux platform tag is listed before
-        the more specific manylinux/musllinux tags
-        (https://github.com/pypa/packaging/issues/160). Keep preferring the
-        more specific tag as before, so that wheels keep their previous
-        (PyPI-compatible) platform tag.
+        A native tag such as ``linux_x86_64`` only describes the build
+        machine.  PyPI rejects such wheels
+        (https://peps.python.org/pep-0513/); portable ``manylinux_*`` /
+        ``musllinux_*`` tags assert policy compliance that the build
+        interpreter's supported tags cannot prove.  Point authors at the
+        supported repair path instead of relabeling the wheel here.
         """
-        for prefix in ("manylinux_", "musllinux_", "linux_"):
-            for tag in tags:
-                if tag.rpartition("-")[2].startswith(prefix):
-                    return tag
-        return tags[0]
+        if not platform_tag.startswith("linux_"):
+            return
+        warnings.warn(
+            f"Building a wheel with the native platform tag '{platform_tag}': "
+            "'linux_*' tags describe only the build machine and PyPI does "
+            "not accept them (https://peps.python.org/pep-0513/). To publish "
+            "a portable Linux wheel, repair the built wheel with "
+            "`auditwheel repair` (or build it with cibuildwheel), which "
+            "verifies manylinux/musllinux policy compliance and rewrites "
+            "the tag accordingly.",
+            UserWarning,
+            stacklevel=3,
+        )
 
     @property
     def tag(self) -> str:
@@ -455,12 +465,12 @@ for t in packaging_tags.sys_tags():
             if self.executable != Path(sys.executable):
                 # poetry-core is not run in the build environment
                 # -> this is probably not a PEP 517 build but a poetry build
-                return self._select_sys_tag(self._get_sys_tags())
-            sys_tags = [
-                f"{t.interpreter}-{t.abi}-{t.platform}"
-                for t in packaging.tags.sys_tags()
-            ]
-            return self._select_sys_tag(sys_tags)
+                selected = self._get_sys_tags()[0]
+                self._warn_on_native_linux_tag(selected.rpartition("-")[2])
+                return selected
+            sys_tag = next(packaging.tags.sys_tags())
+            self._warn_on_native_linux_tag(sys_tag.platform)
+            tag = (sys_tag.interpreter, sys_tag.abi, sys_tag.platform)
         else:
             platform = "any"
             impl = "py2.py3" if self.supports_python2() else "py3"
