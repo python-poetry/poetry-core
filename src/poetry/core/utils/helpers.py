@@ -39,8 +39,8 @@ def parse_requires(requires: str) -> list[str]:
                 else:
                     marker = f'extra == "{extra}"'
 
-            if marker:
-                current_marker = marker
+            # An empty section header resets to unconditional requirements.
+            current_marker = marker or None
 
             continue
 
