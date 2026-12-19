@@ -494,6 +494,14 @@ def test_to_pep_508_with_non_canonical_dev_gate_raises() -> None:
     assert "||" in dependency.base_pep_508_name
 
 
+def test_to_pep_508_with_prerelease_dev0_gate_raises() -> None:
+    # 2.0a1.dev1 falls between the two ranges; merging them would re-allow it.
+    dependency = Dependency("A", ">=1.0,<2.0a1.dev0 || >=2.0a1")
+
+    with pytest.raises(ValueError, match="PEP 508"):
+        dependency.to_pep_508()
+
+
 def test_to_pep_508_with_unbounded_merged_union_raises() -> None:
     # merging "<1.0 || >=1.0" would produce the invalid requirement "A (*)",
     # so the union is rejected instead

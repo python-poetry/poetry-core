@@ -347,6 +347,7 @@ class Dependency(PackageSpecification):
                 and (prev := merged[-1]).max is not None
                 and not prev.include_max
                 and prev.max.is_devrelease()
+                and not prev.max.without_devrelease().is_unstable()
                 # only a raw exclusive bound "<V.dev0" - the exact canonical
                 # form of a user-typed "<V" - carries no exclusion semantics
                 # beyond pre-releases of V; "<V.devN" with N > 0 does
