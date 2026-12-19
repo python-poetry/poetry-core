@@ -205,6 +205,7 @@ def test_marker_validate_literal_environment_membership(
     assert marker.validate(environment) == expected
     assert marker.apply(environment) == (AnyMarker() if expected else EmptyMarker())
 
+
 @pytest.mark.parametrize(
     ("expression", "extra", "expected"),
     [
@@ -224,7 +225,6 @@ def test_marker_validate_extra_membership(
     marker = parse_marker(expression)
 
     assert marker.validate({"extra": extra}) == expected
-
 
 
 @pytest.mark.parametrize(
