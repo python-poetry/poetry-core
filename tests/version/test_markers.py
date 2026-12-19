@@ -205,6 +205,27 @@ def test_marker_validate_literal_environment_membership(
     assert marker.validate(environment) == expected
     assert marker.apply(environment) == (AnyMarker() if expected else EmptyMarker())
 
+@pytest.mark.parametrize(
+    ("expression", "extra", "expected"),
+    [
+        ('extra in "a b c"', "a", True),
+        ('extra in "a b c"', "d", False),
+        ('extra in "a b c"', {"a", "d"}, True),
+        ('extra not in "a b c"', "a", False),
+        ('extra not in "a b c"', "d", True),
+        ('extra not in "a b c"', {"a", "d"}, False),
+        ('extra in "a b c"', set(), False),
+        ('extra not in "a b c"', set(), True),
+    ],
+)
+def test_marker_validate_extra_membership(
+    expression: str, extra: str | set[str], expected: bool
+) -> None:
+    marker = parse_marker(expression)
+
+    assert marker.validate({"extra": extra}) == expected
+
+
 
 @pytest.mark.parametrize(
     "expression",

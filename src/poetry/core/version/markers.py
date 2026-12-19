@@ -20,6 +20,7 @@ from poetry.core.constraints.generic import BaseConstraint
 from poetry.core.constraints.generic import Constraint
 from poetry.core.constraints.generic import MultiConstraint
 from poetry.core.constraints.generic import UnionConstraint
+from poetry.core.constraints.generic.constraint import ExtraConstraint
 from poetry.core.constraints.generic.parser import STR_CMP_CONSTRAINT
 from poetry.core.constraints.version import VersionConstraint
 from poetry.core.constraints.version import VersionRange
@@ -305,12 +306,25 @@ class SingleMarkerLike(BaseMarker, ABC, Generic[SingleMarkerConstraint]):
             if isinstance(extras, str):
                 extras = {extras}
             extras = {canonicalize_name(extra) for extra in extras}
-            assert isinstance(self._constraint, Constraint)
-            normalized_value = canonicalize_name(self._constraint.value)
-            if self._constraint.operator == "==":
-                return normalized_value in extras
-            assert self._constraint.operator == "!="
-            return normalized_value not in extras
+            extra_constraint = self._constraint
+            if isinstance(extra_constraint, Constraint):
+                normalized_value = canonicalize_name(extra_constraint.value)
+                if extra_constraint.operator == "==":
+                    return normalized_value in extras
+                assert extra_constraint.operator == "!="
+                return normalized_value not in extras
+
+            # "extra in 'a b c'" and "extra not in 'a b c'" are parsed into a
+            # union resp. a multi constraint of extra names. The marker holds
+            # if any resp. all of the active extras match.
+            assert isinstance(extra_constraint, UnionConstraint | MultiConstraint)
+            allowed = (
+                extra_constraint.allows(ExtraConstraint(extra)) for extra in extras
+            )
+            if isinstance(extra_constraint, UnionConstraint):
+                return any(allowed)
+
+            return all(allowed)
 
         # The type of constraint returned by the parser matches our constraint: either
         # both are BaseConstraint or both are VersionConstraint. But it's hard for mypy
