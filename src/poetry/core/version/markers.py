@@ -20,7 +20,6 @@ from poetry.core.constraints.generic import BaseConstraint
 from poetry.core.constraints.generic import Constraint
 from poetry.core.constraints.generic import MultiConstraint
 from poetry.core.constraints.generic import UnionConstraint
-from poetry.core.constraints.generic.constraint import ExtraConstraint
 from poetry.core.constraints.generic.parser import STR_CMP_CONSTRAINT
 from poetry.core.constraints.version import VersionConstraint
 from poetry.core.constraints.version import VersionRange
@@ -316,15 +315,18 @@ class SingleMarkerLike(BaseMarker, ABC, Generic[SingleMarkerConstraint]):
 
             # "extra in 'a b c'" and "extra not in 'a b c'" are parsed into a
             # union resp. a multi constraint of extra names. The marker holds
-            # if any resp. all of the active extras match.
+            # if any resp. all of the active extras match. The names in the
+            # constraint are normalized like the active extras.
             assert isinstance(extra_constraint, UnionConstraint | MultiConstraint)
-            allowed = (
-                extra_constraint.allows(ExtraConstraint(extra)) for extra in extras
-            )
+            names = {
+                canonicalize_name(c.value)
+                for c in extra_constraint.constraints
+                if isinstance(c, Constraint)
+            }
             if isinstance(extra_constraint, UnionConstraint):
-                return any(allowed)
+                return not names.isdisjoint(extras)
 
-            return all(allowed)
+            return names.isdisjoint(extras)
 
         # The type of constraint returned by the parser matches our constraint: either
         # both are BaseConstraint or both are VersionConstraint. But it's hard for mypy

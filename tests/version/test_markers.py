@@ -217,6 +217,8 @@ def test_marker_validate_literal_environment_membership(
         ('extra not in "a b c"', {"a", "d"}, False),
         ('extra in "a b c"', set(), False),
         ('extra not in "a b c"', set(), True),
+        ('extra in "Foo_Bar baz"', "foo-bar", True),
+        ('extra not in "Foo_Bar baz"', "foo-bar", False),
     ],
 )
 def test_marker_validate_extra_membership(
