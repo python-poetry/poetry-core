@@ -267,9 +267,17 @@ class Package(PackageSpecification):
                     "John Smith <john@example.com>"
                 )
 
-            names.append(m.group("name"))
+            name = m.group("name")
             if email := m.group("email"):
+                names.append(name)
                 emails.append(email)
+            elif "@" in name and " " not in name.strip():
+                # Email-only entry ({"email": ...} in [project] authors
+                # becomes a bare address): it belongs in the email
+                # header, not the name header.
+                emails.append(name.strip())
+            else:
+                names.append(name)
 
         return {
             "name": ", ".join(names) or None,
