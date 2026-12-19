@@ -254,9 +254,15 @@ class Package(PackageSpecification):
     def _get_people(people: Sequence[str], kind: str) -> dict[str, str | None]:
         # Core metadata has a single Author/Author-email (and Maintainer)
         # header, so all entries are joined into comma-separated lists
-        # instead of dropping everyone after the first.
+        # instead of dropping everyone after the first. With more than
+        # one person, anyone with an address goes in the email header as
+        # "Name <email>" so the name/address pairing is not lost; only
+        # name-only entries stay in the name header. A single person
+        # keeps the historical split (bare email, name in the name
+        # header) so existing single-author metadata is unchanged.
         names: list[str] = []
         emails: list[str] = []
+        multiple = len(people) > 1
 
         for person in people:
             m = AUTHOR_REGEX.match(person)
@@ -269,8 +275,11 @@ class Package(PackageSpecification):
 
             name = m.group("name")
             if email := m.group("email"):
-                names.append(name)
-                emails.append(email)
+                if multiple:
+                    emails.append(f"{name} <{email}>")
+                else:
+                    names.append(name)
+                    emails.append(email)
             elif "@" in name and " " not in name.strip():
                 # Email-only entry ({"email": ...} in [project] authors
                 # becomes a bare address): it belongs in the email

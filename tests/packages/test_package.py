@@ -52,8 +52,10 @@ def test_package_authors() -> None:
     assert package.author_email == "sebastien@eustace.io"
 
     package.authors = ["John Doe", *package.authors]
-    assert package.author_name == "John Doe, Sébastien Eustace"
-    assert package.author_email == "sebastien@eustace.io"
+    # With multiple authors the pairing is kept in the email header and
+    # only the name-only author stays in the name header.
+    assert package.author_name == "John Doe"
+    assert package.author_email == "Sébastien Eustace <sebastien@eustace.io>"
 
 
 def test_package_multiple_authors_and_maintainers() -> None:
@@ -64,15 +66,19 @@ def test_package_multiple_authors_and_maintainers() -> None:
         "Bob Example <bob@example.com>",
         "Eve Example",
     ]
-    assert package.author_name == "Alice Example, Bob Example, Eve Example"
-    assert package.author_email == "alice@example.com, bob@example.com"
+    assert package.author_name == "Eve Example"
+    assert package.author_email == (
+        "Alice Example <alice@example.com>, Bob Example <bob@example.com>"
+    )
 
     package.maintainers = [
         "Carol Example <carol@example.com>",
         "Dave Example <dave@example.com>",
     ]
-    assert package.maintainer_name == "Carol Example, Dave Example"
-    assert package.maintainer_email == "carol@example.com, dave@example.com"
+    assert package.maintainer_name is None
+    assert package.maintainer_email == (
+        "Carol Example <carol@example.com>, Dave Example <dave@example.com>"
+    )
 
 
 def test_package_email_only_authors_and_maintainers() -> None:
@@ -85,8 +91,8 @@ def test_package_email_only_authors_and_maintainers() -> None:
         "Alice Example <alice@example.com>",
         "only@example.com",
     ]
-    assert package.author_name == "Eve Example, Alice Example"
-    assert package.author_email == "alice@example.com, only@example.com"
+    assert package.author_name == "Eve Example"
+    assert package.author_email == "Alice Example <alice@example.com>, only@example.com"
 
     package.maintainers = ["maintainer-only@example.com"]
     assert package.maintainer_name is None
