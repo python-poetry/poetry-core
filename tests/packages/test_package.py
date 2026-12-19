@@ -75,6 +75,24 @@ def test_package_multiple_authors_and_maintainers() -> None:
     assert package.maintainer_email == "carol@example.com, dave@example.com"
 
 
+def test_package_email_only_authors_and_maintainers() -> None:
+    package = Package("foo", "0.1.0")
+
+    # Mixed list: name-only, name+email and email-only entries.
+    # The email-only address belongs in the email header, not the name one.
+    package.authors = [
+        "Eve Example",
+        "Alice Example <alice@example.com>",
+        "only@example.com",
+    ]
+    assert package.author_name == "Eve Example, Alice Example"
+    assert package.author_email == "alice@example.com, only@example.com"
+
+    package.maintainers = ["maintainer-only@example.com"]
+    assert package.maintainer_name is None
+    assert package.maintainer_email == "maintainer-only@example.com"
+
+
 def test_package_authors_invalid() -> None:
     package = Package("foo", "0.1.0")
 
