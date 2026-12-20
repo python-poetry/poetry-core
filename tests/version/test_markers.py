@@ -3303,6 +3303,13 @@ def test_union_multi_constraint_with_in_and_not_in_marker(
         )
 
 
+def test_excluding_only_python_minor_is_empty() -> None:
+    marker = parse_marker(
+        'python_version >= "3.8" and python_version != "3.8" and python_version < "3.9"'
+    )
+    assert marker.is_empty()
+
+
 def test_merged_version_exclusion_allows_post_releases() -> None:
     marker = parse_marker('python_version >= "3.6" and python_full_version != "3.6.0"')
 

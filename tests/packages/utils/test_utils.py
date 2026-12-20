@@ -210,6 +210,7 @@ def test_create_nested_marker_version_constraint(
             ">=3.7,<3.9",
         ),
         # and
+        ('python_version >= "3.8" and python_version != "3.8"', ">=3.9"),
         ('python_version >= "3.6" and python_full_version < "4.0"', ">=3.6, <4.0"),
         (
             'python_full_version >= "3.6.1" and python_full_version < "4.0.0"',
