@@ -169,4 +169,5 @@ class VersionRangeConstraint(VersionConstraint):
             return False
         if self.max.is_local():
             return self.max == other.min and not other.include_min
-        return other.include_min and self.max.next_public_version == other.min
+        min_, include_min = other.normalized_lower_bound()
+        return include_min and self.max.next_public_version == min_
