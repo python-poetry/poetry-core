@@ -391,6 +391,17 @@ def test_difference_preserves_versions_after_excluded_point() -> None:
     assert parse_constraint(str(difference)) == difference
 
 
+def test_difference_keeps_earlier_ranges_when_union_removes_the_tail() -> None:
+    excluded = parse_constraint("==0.5 || ==1.post1 || >1")
+    difference = VersionRange().difference(excluded)
+
+    assert difference.allows(Version.parse("0.4"))
+    assert not difference.allows(Version.parse("0.5"))
+    assert difference.allows(Version.parse("1"))
+    assert not difference.allows(Version.parse("1.post1"))
+    assert not difference.allows(Version.parse("2"))
+
+
 def test_difference_removes_local_version_at_public_maximum() -> None:
     difference = parse_constraint("<=1").difference(Version.parse("1+cpu"))
 
