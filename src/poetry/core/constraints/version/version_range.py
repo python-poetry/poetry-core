@@ -415,6 +415,9 @@ class VersionRange(VersionRangeConstraint):
         with suppress(ValueError):
             return self._single_wildcard_range_string
 
+        return self.to_string_with_bounds()
+
+    def to_string_with_bounds(self) -> str:
         text = ""
 
         if self.min is not None:

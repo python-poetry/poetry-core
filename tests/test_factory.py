@@ -204,7 +204,7 @@ def test_create_poetry(project: str) -> None:
         dependencies[dep.name] = dep
 
     cleo = dependencies["cleo"]
-    assert cleo.pretty_constraint == (">=0.6,<1.0" if new_format else "^0.6")
+    assert cleo.pretty_constraint == ("~=0.6" if new_format else "^0.6")
     assert not cleo.is_optional()
 
     pendulum = dependencies["pendulum"]
@@ -232,7 +232,7 @@ def test_create_poetry(project: str) -> None:
 
     requests = dependencies["requests"]
     assert requests.pretty_constraint == (
-        ">=2.18,<3.0" if new_format or dynamic else "^2.18"
+        "~=2.18" if new_format or dynamic else "^2.18"
     )
     assert not requests.is_vcs()
     assert requests.allows_prereleases() is None
@@ -240,7 +240,7 @@ def test_create_poetry(project: str) -> None:
     assert requests.extras == frozenset({"security"})
 
     pathlib2 = dependencies["pathlib2"]
-    assert pathlib2.pretty_constraint == (">=2.2,<3.0" if new_format else "^2.2")
+    assert pathlib2.pretty_constraint == ("~=2.2" if new_format else "^2.2")
     assert pathlib2.python_versions in {"~2.7", ">=2.7 <2.8"}
     assert not pathlib2.is_optional()
 
@@ -266,9 +266,7 @@ def test_create_poetry(project: str) -> None:
 
     functools32 = dependencies["functools32"]
     assert functools32.name == "functools32"
-    assert functools32.pretty_constraint == (
-        ">=3.2.3,<3.3.0" if new_format else "^3.2.3"
-    )
+    assert functools32.pretty_constraint == ("~=3.2.3" if new_format else "^3.2.3")
     assert (
         str(functools32.marker)
         == 'python_version ~= "2.7" and sys_platform == "win32" or python_version in'
@@ -277,7 +275,7 @@ def test_create_poetry(project: str) -> None:
 
     dataclasses = dependencies["dataclasses"]
     assert dataclasses.name == "dataclasses"
-    assert dataclasses.pretty_constraint == (">=0.7,<1.0" if new_format else "^0.7")
+    assert dataclasses.pretty_constraint == ("~=0.7" if new_format else "^0.7")
     assert dataclasses.python_versions == ">=3.6.1 <3.7"
     assert (
         str(dataclasses.marker)
