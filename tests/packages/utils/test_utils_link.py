@@ -100,6 +100,51 @@ def test_package_link_hashes(file_checksum: str) -> None:
 
 
 @pytest.mark.parametrize(
+    ("suffix", "expected"),
+    [
+        ("", {}),
+        ("#", {}),
+        ("#sha256=abcd", {"sha256": "abcd"}),
+        ("#egg=demo&sha256=abcd", {"sha256": "abcd"}),
+        ("#sha256=abcd&egg=demo", {"sha256": "abcd"}),
+        ("#othersha256=abcd", {}),
+        ("#othersha256=1234&sha256=abcd", {"sha256": "abcd"}),
+        ("?md5=1234", {}),
+        ("?md5=1234#sha256=abcd", {"sha256": "abcd"}),
+    ],
+)
+def test_package_link_hashes_from_fragment(
+    suffix: str, expected: dict[str, str]
+) -> None:
+    link = Link(f"https://example.org/demo-1.0.0.zip{suffix}")
+    assert link.hashes == expected
+
+
+@pytest.mark.parametrize("name", ["egg", "subdirectory"])
+@pytest.mark.parametrize(
+    ("suffix", "expected"),
+    [
+        ("", None),
+        ("#", None),
+        ("#{name}=demo", "demo"),
+        ("#{name}=", ""),
+        ("#{name}=demo&sha256=abcd", "demo"),
+        ("#sha256=abcd&{name}=demo", "demo"),
+        ("#other{name}=demo", None),
+        ("?{name}=query", None),
+        ("?a=b&{name}=query", None),
+        ("?a=b&{name}=query#sha256=abcd", None),
+        ("?a=b&{name}=query#{name}=demo", "demo"),
+    ],
+)
+def test_package_link_egg_and_subdirectory_fragment(
+    name: str, suffix: str, expected: str | None
+) -> None:
+    link = Link(f"https://example.org/demo-1.0.0.zip{suffix.format(name=name)}")
+    assert getattr(link, f"{name}_fragment") == expected
+
+
+@pytest.mark.parametrize(
     ("ext", "check"),
     [
         ("whl", "wheel"),
