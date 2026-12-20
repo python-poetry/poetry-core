@@ -1340,6 +1340,28 @@ def _merge_single_markers(
         result_marker = marker1
     elif result_constraint == marker2.constraint:
         result_marker = marker2
+    elif (
+        marker1.name == "python_version"
+        and merge_class == MultiMarker
+        and isinstance(result_constraint, VersionRange)
+    ):
+        from poetry.core.packages.utils.utils import get_python_constraint_from_marker
+
+        if result_constraint.min and result_constraint.max:
+            # Convert 'python_version >= "3.8" and python_version < "3.9"'
+            # to 'python_version == "3.8"'.
+            candidate = parse_marker(f'{marker1.name} == "{result_constraint.min}"')
+            if get_python_constraint_from_marker(candidate) == result_constraint:
+                return candidate
+
+        # Intersect whole minor versions before emitting a new bound.
+        normalized = get_python_constraint_from_marker(marker1).intersect(
+            get_python_constraint_from_marker(marker2)
+        )
+        if normalized.is_empty():
+            result_marker = EmptyMarker()
+        elif isinstance(normalized, VersionRange) and normalized.is_simple():
+            result_marker = SingleMarker(marker1.name, normalized)
     elif isinstance(result_constraint, Constraint) or (
         isinstance(result_constraint, VersionConstraint)
         and result_constraint.is_simple()
@@ -1359,22 +1381,7 @@ def _merge_single_markers(
     elif marker1.name == "python_version":
         from poetry.core.packages.utils.utils import get_python_constraint_from_marker
 
-        if isinstance(result_constraint, VersionRange) and merge_class == MultiMarker:
-            if result_constraint.min:
-                # Convert 'python_version >= "3.8" and python_version < "3.9"'
-                # to 'python_version == "3.8"'.
-                candidate = parse_marker(f'{marker1.name} == "{result_constraint.min}"')
-                if get_python_constraint_from_marker(candidate) == result_constraint:
-                    result_marker = candidate
-            if result_marker is None:
-                # Detect 'python_version > "3.8" and python_version < "3.9"' as empty.
-                result_constraint = get_python_constraint_from_marker(
-                    marker1
-                ).intersect(get_python_constraint_from_marker(marker2))
-                if result_constraint.is_empty():
-                    result_marker = EmptyMarker()
-
-        elif isinstance(result_constraint, VersionUnion) and merge_class == MarkerUnion:
+        if isinstance(result_constraint, VersionUnion) and merge_class == MarkerUnion:
             result_constraint = get_python_constraint_from_marker(marker1).union(
                 get_python_constraint_from_marker(marker2)
             )

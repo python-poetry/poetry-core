@@ -3045,6 +3045,13 @@ def test_merging_python_version_and_python_full_version(
     assert str(union) == expected_union
 
 
+def test_excluding_only_python_minor_is_empty() -> None:
+    marker = parse_marker(
+        'python_version >= "3.8" and python_version != "3.8" and python_version < "3.9"'
+    )
+    assert marker.is_empty()
+
+
 def test_merged_version_exclusion_allows_post_releases() -> None:
     marker = parse_marker('python_version >= "3.6" and python_full_version != "3.6.0"')
 
