@@ -768,6 +768,7 @@ class Factory:
             )
 
         cls._validate_dependency_groups(toml_data, result)
+        cls._validate_extras(toml_data, result)
 
         if strict:
             # Validate [project] section
@@ -780,6 +781,43 @@ class Factory:
             cls._validate_strict(config, result)
 
         return result
+
+    @classmethod
+    def _validate_extras(
+        cls, toml_data: dict[str, Any], result: dict[str, list[str]]
+    ) -> None:
+        """Ensure that no two extras have the same name after normalization.
+        [project.optional-dependencies] and [tool.poetry.extras] are checked
+        separately because they are never merged."""
+        project = toml_data.get("project")
+        if not isinstance(project, dict):
+            # missing or invalid, the latter is reported by schema validation
+            project = {}
+        tool_poetry = toml_data.get("tool", {}).get("poetry")
+        if not isinstance(tool_poetry, dict):
+            tool_poetry = {}
+
+        tables = {
+            "project.optional-dependencies": project.get("optional-dependencies", {})
+        }
+        # [tool.poetry.extras] is ignored if dependencies or optional-dependencies
+        # are declared in [project] (see _configure_package_metadata)
+        if not project.get("dependencies") and not project.get("optional-dependencies"):
+            tables["tool.poetry.extras"] = tool_poetry.get("extras", {})
+        for table_name, table in tables.items():
+            if not isinstance(table, dict):
+                # already reported by schema validation
+                continue
+            original_names = defaultdict(set)
+            for extra_name in table:
+                original_names[canonicalize_name(extra_name)].add(extra_name)
+
+            for normed_name, names in original_names.items():
+                if len(names) > 1:
+                    result["errors"].append(
+                        f"Duplicate extra name after normalization in [{table_name}]:"
+                        f" {normed_name} ({', '.join(sorted(names))})"
+                    )
 
     @classmethod
     def _validate_dependency_groups(
