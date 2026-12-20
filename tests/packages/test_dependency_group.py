@@ -618,6 +618,83 @@ def test_include_dependency_groups() -> None:
         assert dep.groups == {"group3"}
 
 
+def test_include_dependency_groups_with_enrichment_does_not_duplicate() -> None:
+    group = DependencyGroup(name="group")
+    group.add_dependency(Dependency(name="foo", constraint=">=1", groups=["group"]))
+    group.add_poetry_dependency(
+        create_dependency("foo", "<2", source_name="outer-src").with_groups(["group"])
+    )
+
+    group_2 = DependencyGroup(name="group2")
+    group_2.add_dependency(Dependency(name="bar", constraint=">=1", groups=["group2"]))
+    group_2.add_poetry_dependency(
+        create_dependency("bar", "<2", source_name="inner-src").with_groups(["group2"])
+    )
+
+    # Same package name as outer poetry enrichment with an incompatible constraint:
+    # outer enrichment must not touch included group dependencies.
+    group_3 = DependencyGroup(name="group3")
+    group_3.add_dependency(Dependency(name="foo", constraint=">=3", groups=["group3"]))
+
+    group.include_dependency_group(group_2)
+    group.include_dependency_group(group_3)
+
+    assert [
+        (d.name, d.pretty_constraint, d.source_name) for d in group.dependencies
+    ] == [
+        ("foo", ">=1", None),
+        ("bar", ">=1", None),
+        ("foo", ">=3", None),
+    ]
+    assert [
+        (d.name, d.pretty_constraint, d.source_name)
+        for d in group.dependencies_for_locking
+    ] == [
+        ("foo", ">=1,<2", "outer-src"),
+        ("bar", ">=1,<2", "inner-src"),
+        ("foo", ">=3", None),
+    ]
+    assert all(d.groups == {"group"} for d in group.dependencies_for_locking)
+
+
+def test_include_dependency_groups_mixed_dynamic_dependencies_for_locking() -> None:
+    group = DependencyGroup(name="main", mixed_dynamic=True)
+    group.add_dependency(
+        create_dependency("foo", ">=1", in_extras=("extra1",)).with_groups(["main"])
+    )
+    group.add_poetry_dependency(
+        create_dependency("bar", ">=2", source_name="src").with_groups(["main"])
+    )
+
+    included = DependencyGroup(name="included")
+    included.add_dependency(
+        Dependency(name="baz", constraint=">=1", groups=["included"])
+    )
+    included.add_poetry_dependency(
+        create_dependency("baz", "<2", source_name="inner-src").with_groups(
+            ["included"]
+        )
+    )
+    group.include_dependency_group(included)
+
+    assert [
+        (d.name, d.pretty_constraint, d.source_name) for d in group.dependencies
+    ] == [
+        ("foo", ">=1", None),
+        ("bar", ">=2", "src"),
+        ("baz", ">=1", None),
+    ]
+    assert [
+        (d.name, d.pretty_constraint, d.source_name)
+        for d in group.dependencies_for_locking
+    ] == [
+        ("foo", ">=1", None),
+        ("bar", ">=2", "src"),
+        ("baz", ">=1,<2", "inner-src"),
+    ]
+    assert all(d.groups == {"main"} for d in group.dependencies_for_locking)
+
+
 def test_include_empty_dependency_group() -> None:
     group_main = DependencyGroup(name="group")
     group_main.add_poetry_dependency(
