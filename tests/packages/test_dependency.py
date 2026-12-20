@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import pytest
 
+from packaging.requirements import Requirement
 from packaging.utils import canonicalize_name
 
+from poetry.core.constraints.version import parse_constraint
 from poetry.core.constraints.version.exceptions import ParseConstraintError
 from poetry.core.packages.dependency import Dependency
 from poetry.core.packages.directory_dependency import DirectoryDependency
@@ -181,7 +183,43 @@ def test_to_pep_508_caret() -> None:
     assert dependency.to_pep_508() == "foo (>=0.2,<0.3)"
 
 
+@pytest.mark.parametrize(
+    "constraint",
+    [
+        ">=1,!=1,<2",
+        ">=1.post0.dev0,<2",
+        ">=1,!=1,<2.dev0",
+        "~=1.0.dev0,<1.5",
+        ">=1,!=1.0.*,!=1.5,<2",
+        "==1.*,<1.5,!=1.2",
+        "==1,!=1+cpu",
+    ],
+)
+def test_pep_508_preserves_specifiers(constraint: str) -> None:
+    requirement = f"foo ({constraint})"
+    dependency = Dependency.create_from_pep_508(requirement)
+    assert Requirement(dependency.to_pep_508()) == Requirement(requirement)
+
+
+@pytest.mark.parametrize("constraint", [">=1,!=1,<2", "^1 !=1", ">=1 !=1 <2 !=1.5"])
+def test_excluding_lower_bound_does_not_opt_into_prereleases(constraint: str) -> None:
+    specifiers = Requirement(Dependency("foo", constraint).to_pep_508()).specifier
+    assert list(specifiers.filter(["1", "1.post1", "1.4", "1.5rc1", "2"])) == [
+        "1.post1",
+        "1.4",
+    ]
+
+
+def test_dependency_string_with_empty_constraint() -> None:
+    empty = parse_constraint(">=2").intersect(parse_constraint("<2"))
+    assert str(Dependency("foo", empty)) == "foo (<empty>)"
+
+
 def test_to_pep_508_combination() -> None:
+    assert (
+        Dependency("foo", "^1.0.dev0,<1.5").to_pep_508() == "foo (>=1.0.dev0,<2.0,<1.5)"
+    )
+
     dependency = Dependency("foo", "^1.2,!=1.3.5")
 
     assert dependency.to_pep_508() == "foo (>=1.2,<2.0,!=1.3.5)"
@@ -266,15 +304,15 @@ def test_complete_name() -> None:
         ("A", "==0.0.*", None, "A (==0.0.*)"),
         ("A", "==0.1.*", None, "A (==0.1.*)"),
         ("A", "==0.*", None, "A (==0.*)"),
-        ("A", ">=1.0.dev0,<2", None, "A (==1.*)"),
-        ("A", ">=1.dev0,<2", None, "A (==1.*)"),
+        ("A", ">=1.0.dev0,<2", None, "A (>=1.0.dev0,<2)"),
+        ("A", ">=1.dev0,<2", None, "A (>=1.dev0,<2)"),
         ("A", ">=1.0.dev1,<2", None, "A (>=1.0.dev1,<2)"),
         ("A", ">=1.1.dev0,<2", None, "A (>=1.1.dev0,<2)"),
-        ("A", ">=1.0.dev0,<2.0.dev0", None, "A (==1.*)"),
+        ("A", ">=1.0.dev0,<2.0.dev0", None, "A (>=1.0.dev0,<2.0.dev0)"),
         ("A", ">=1.0.dev0,<2.0.dev1", None, "A (>=1.0.dev0,<2.0.dev1)"),
         ("A", ">=1,<2", None, "A (>=1,<2)"),
-        ("A", ">=1.0.dev0,<1.1", None, "A (==1.0.*)"),
-        ("A", ">=1.0.0.0.dev0,<1.1.0.0.0", None, "A (==1.0.*)"),
+        ("A", ">=1.0.dev0,<1.1", None, "A (>=1.0.dev0,<1.1)"),
+        ("A", ">=1.0.0.0.dev0,<1.1.0.0.0", None, "A (>=1.0.0.0.dev0,<1.1.0.0.0)"),
         # test single version range (wildcard) exclusions
         ("A", ">=1.8,!=2.0.*", None, "A (>=1.8,!=2.0.*)"),
         ("A", "!=0.0.*", None, "A (!=0.0.*)"),

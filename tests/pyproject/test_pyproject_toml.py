@@ -86,7 +86,7 @@ def test_pyproject_toml_no_build_system_defaults() -> None:
 
     assert len(build_system.dependencies) == 2
     assert build_system.dependencies[0].to_pep_508() == "poetry-core"
-    assert build_system.dependencies[1].to_pep_508() == "Cython (>=0.29.6,<0.30.0)"
+    assert build_system.dependencies[1].to_pep_508() == "Cython (~=0.29.6)"
 
 
 def test_pyproject_toml_build_requires_as_dependencies(pyproject_toml: Path) -> None:
