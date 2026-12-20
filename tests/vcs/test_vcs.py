@@ -474,6 +474,19 @@ def test_parse_url(url: str, parsed: ParsedUrl) -> None:
     assert result.subdirectory == parsed.subdirectory
 
 
+@pytest.mark.parametrize(
+    ("url", "expected"),
+    [
+        ("file:///foo/bar.git", "file:///foo/bar.git"),
+        ("file://localhost/foo/bar.git", "file://localhost/foo/bar.git"),
+        ("git+file:///foo/bar.git", "file:///foo/bar.git"),
+    ],
+)
+def test_parsed_url_without_host(url: str, expected: str) -> None:
+    # a file URL has no host, so the resource must not leak into the URL as "None"
+    assert ParsedUrl.parse(url).url == expected
+
+
 def test_parse_url_should_fail() -> None:
     url = "https://" + "@" * 64 + "!"
 
