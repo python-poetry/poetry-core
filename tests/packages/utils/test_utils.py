@@ -116,6 +116,8 @@ def test_create_nested_marker_base_constraint(constraint: str, expected: str) ->
         ("3.9", 'python_version == "3.9"'),
         ("3.9.0", 'python_full_version == "3.9.0"'),
         ("3.9.1", 'python_full_version == "3.9.1"'),
+        ("!=3.7.0rc1", 'python_full_version != "3.7.0rc1"'),
+        ("!=3.7.0.dev1", 'python_full_version != "3.7.0.dev1"'),
         # min
         (">=3", 'python_version >= "3"'),
         (">=3.9", 'python_version >= "3.9"'),

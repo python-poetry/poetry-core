@@ -280,10 +280,10 @@ class VersionUnion(VersionConstraint):
 
     @property
     def excludes_single_version(self) -> bool:
-        return self._excluded_single_version is not None
+        return self.excluded_single_version is not None
 
     @cached_property
-    def _excluded_single_version(self) -> Version | None:
+    def excluded_single_version(self) -> Version | None:
         if len(self._ranges) == 2:
             left, right = sorted(self._ranges)  # type: ignore[type-var]
             if (
@@ -324,7 +324,7 @@ class VersionUnion(VersionConstraint):
 
     def __str__(self) -> str:
         if self.excludes_single_version:
-            return f"!={self._excluded_single_version}"
+            return f"!={self.excluded_single_version}"
         try:
             return self._exclude_single_wildcard_range_string
         except ValueError:
