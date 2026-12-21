@@ -156,6 +156,17 @@ class ExtraMultiConstraint(MultiConstraint):
                 return self
             if their_constraints.issubset(our_constraints):
                 return other
+
+            # (A and B) or (A and not B) => A
+            our_unique = [c for c in self._constraints if c not in their_constraints]
+            their_unique = [c for c in other.constraints if c not in our_constraints]
+            if (
+                len(our_unique) == len(their_unique) == 1
+                and our_unique[0].invert() == their_unique[0]
+            ):
+                common = [c for c in self._constraints if c in their_constraints]
+                return common[0] if len(common) == 1 else self.__class__(*common)
+
             return UnionConstraint(self, other)
 
         if isinstance(other, Constraint):

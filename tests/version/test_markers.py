@@ -2149,6 +2149,56 @@ def test_invert(marker: str, inverse: str) -> None:
 
 
 @pytest.mark.parametrize(
+    ("marker", "expected"),
+    [
+        (
+            'extra == "a" and extra == "b" or extra == "a" and extra != "b"',
+            'extra == "a"',
+        ),
+        (
+            (
+                'extra == "a" and extra == "b" or extra == "a" and extra != "b"'
+                ' or extra != "a" and extra == "b" or extra != "a" and extra != "b"'
+            ),
+            "",
+        ),
+        (
+            (
+                'extra == "a" and extra != "b" or extra != "a" and extra == "b"'
+                ' or extra != "a" and extra != "b"'
+            ),
+            'extra != "a" or extra != "b"',
+        ),
+        (
+            (
+                'sys_platform == "linux" and extra == "a" and extra == "b"'
+                ' or sys_platform == "linux" and extra == "a" and extra != "b"'
+            ),
+            'sys_platform == "linux" and extra == "a"',
+        ),
+        # not redundant because both extras differ
+        (
+            'extra == "a" and extra == "b" or extra != "a" and extra != "b"',
+            'extra == "a" and extra == "b" or extra != "a" and extra != "b"',
+        ),
+        # not redundant because the platforms differ
+        (
+            (
+                'sys_platform == "linux" and extra == "a" and extra == "b"'
+                ' or sys_platform == "win32" and extra == "a" and extra != "b"'
+            ),
+            (
+                'sys_platform == "linux" and extra == "a" and extra == "b"'
+                ' or sys_platform == "win32" and extra == "a" and extra != "b"'
+            ),
+        ),
+    ],
+)
+def test_union_should_drop_redundant_extras(marker: str, expected: str) -> None:
+    assert str(parse_marker(marker)) == expected
+
+
+@pytest.mark.parametrize(
     "marker, expected",
     [
         (
