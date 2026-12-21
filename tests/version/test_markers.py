@@ -2168,6 +2168,27 @@ def test_union_should_drop_markers_if_their_complement_is_present(
     assert parse_marker(expected) == m
 
 
+@pytest.mark.parametrize(
+    ("extras", "expected"),
+    [
+        (set(), True),
+        ({"a"}, False),
+        ({"a", "b"}, True),
+        ({"a", "c"}, False),
+        ({"a", "d"}, False),
+        ({"a", "c", "d"}, True),
+    ],
+)
+def test_union_of_partially_inverse_extra_markers_keeps_conjunction(
+    extras: set[str], expected: bool
+) -> None:
+    m1 = parse_marker('extra != "a" or extra == "b"')
+    m2 = parse_marker('extra == "a" and extra == "c" and extra == "d"')
+
+    assert m1.union(m2).validate({"extra": extras}) is expected
+    assert m2.union(m1).validate({"extra": extras}) is expected
+
+
 def test_inverse_atomic_markers() -> None:
     m1 = parse_marker('sys_platform == "win32" or sys_platform == "linux"')
     m2 = parse_marker('sys_platform != "win32" and sys_platform != "linux"')
