@@ -122,3 +122,14 @@ def test_utils_helpers_readme_content_type(
     readme: str | Path, content_type: str
 ) -> None:
     assert readme_content_type(readme) == content_type
+
+
+def test_parse_requires_empty_section_resets_marker() -> None:
+    requires = """\
+[test]
+pytest
+
+[]
+requests
+"""
+    assert parse_requires(requires) == ['pytest ; extra == "test"', "requests"]
