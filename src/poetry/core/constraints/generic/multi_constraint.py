@@ -165,6 +165,8 @@ class ExtraMultiConstraint(MultiConstraint):
                 and our_unique[0].invert() == their_unique[0]
             ):
                 common = [c for c in self._constraints if c in their_constraints]
+                if not common:
+                    return AnyConstraint()
                 return common[0] if len(common) == 1 else self.__class__(*common)
 
             return UnionConstraint(self, other)

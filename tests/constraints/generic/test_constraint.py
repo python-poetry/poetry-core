@@ -1695,6 +1695,11 @@ def test_union(
             ),
         ),
         (
+            ExtraMultiConstraint(ExtraConstraint("extra1")),
+            ExtraMultiConstraint(ExtraConstraint("extra1", "!=")),
+            AnyConstraint(),
+        ),
+        (
             UnionConstraint(ExtraConstraint("extra1"), ExtraConstraint("extra2")),
             ExtraMultiConstraint(ExtraConstraint("extra1"), ExtraConstraint("extra3")),
             UnionConstraint(ExtraConstraint("extra1"), ExtraConstraint("extra2")),
