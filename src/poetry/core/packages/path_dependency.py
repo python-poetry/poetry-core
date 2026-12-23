@@ -37,10 +37,8 @@ class PathDependency(Dependency, ABC):
         assert source_type in ("file", "directory")
         self._path = path
         self._base = base or Path.cwd()
-        self._full_path = path
-
-        if not self._path.is_absolute():
-            self._full_path = self._base.joinpath(self._path).resolve()
+        # resolve absolute paths too: package inspection reports resolved paths
+        self._full_path = self._base.joinpath(self._path).resolve()
 
         super().__init__(
             name,
@@ -85,7 +83,9 @@ class PathDependency(Dependency, ABC):
 
     @property
     def base_pep_508_name(self) -> str:
-        return f"{self.complete_pretty_name} @ {path_to_url(self.full_path)}"
+        # keep absolute paths as given: this ends up in the user's pyproject.toml
+        path = self._path if self._path.is_absolute() else self._full_path
+        return f"{self.complete_pretty_name} @ {path_to_url(path)}"
 
     def _validate(self) -> str:
         if not self._full_path.exists():
