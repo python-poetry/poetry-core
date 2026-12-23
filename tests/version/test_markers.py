@@ -2792,6 +2792,64 @@ def test_normalization_absorbs_redundant_products(conjunctive: bool) -> None:
     assert normalized == expected
 
 
+@pytest.mark.parametrize("shared_platform", [False, True])
+def test_union_of_many_version_ranges(shared_platform: bool) -> None:
+    # Like pip-licenses 6.0.2: each gap between ranges excludes one release.
+    # Distributing all bounds at once would produce 2**59 combinations.
+    platform = ' and sys_platform == "linux"' if shared_platform else ""
+    ranges = [
+        f'(python_full_version > "3.10.{i}"'
+        f' and python_full_version < "3.10.{i + 1}"{platform})'
+        for i in range(59)
+    ]
+
+    marker = parse_marker(" or ".join(ranges))
+
+    for patch in range(60):
+        assert not marker.validate(
+            {"python_full_version": f"3.10.{patch}", "sys_platform": "linux"}
+        )
+    assert marker.validate(
+        {"python_full_version": "3.10.12.1", "sys_platform": "linux"}
+    )
+    assert marker.validate(
+        {"python_full_version": "3.10.12.1", "sys_platform": "win32"}
+    ) == (not shared_platform)
+
+
+def test_cnf_preserves_full_version_bounds_with_minor_version_markers() -> None:
+    marker = MarkerUnion(
+        MultiMarker(
+            parse_marker('python_version > "3.10"'),
+            parse_marker('sys_platform == "win32"'),
+        ),
+        parse_marker('python_version < "3.9"'),
+        parse_marker('python_full_version < "3.10.0"'),
+        parse_marker('python_full_version == "3.10.0"'),
+    )
+    env = {
+        "python_version": "3.10",
+        "python_full_version": "3.10.0rc1",
+        "sys_platform": "linux",
+    }
+    assert marker.validate(env)
+    assert cnf(marker).validate(env)
+
+
+def test_dnf_preserves_strict_bounds_on_post_releases() -> None:
+    marker = MultiMarker(
+        parse_marker('python_full_version > "3.9.0.post1"'),
+        MarkerUnion(
+            parse_marker('python_full_version == "3.9.0.post2"'),
+            parse_marker('sys_platform == "linux"'),
+        ),
+        parse_marker('python_full_version > "3.9.0"'),
+    )
+    env = {"python_full_version": "3.9.0.post2", "sys_platform": "win32"}
+    assert not marker.validate(env)
+    assert not dnf(marker).validate(env)
+
+
 def test_complex_intersection_with_itertools_product_duplicates() -> None:
     """
     Real-world example from https://github.com/python-poetry/poetry/issues/10250.
