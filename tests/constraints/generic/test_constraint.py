@@ -1280,6 +1280,19 @@ def test_intersect_extra(
                 ),
             ),
         ),
+        (
+            UnionConstraint(Constraint("win32"), Constraint("linux")),
+            MultiConstraint(
+                Constraint("win32", "!="),
+                Constraint("darwin", "!="),
+                Constraint("bsd", "!="),
+            ),
+            UnionConstraint(
+                Constraint("win32"),
+                Constraint("linux"),
+                MultiConstraint(Constraint("darwin", "!="), Constraint("bsd", "!=")),
+            ),
+        ),
     ],
 )
 def test_union(
@@ -1647,6 +1660,21 @@ def test_union(
             UnionConstraint(ExtraConstraint("extra1"), ExtraConstraint("extra2")),
             ExtraMultiConstraint(ExtraConstraint("extra1"), ExtraConstraint("extra3")),
             UnionConstraint(ExtraConstraint("extra1"), ExtraConstraint("extra2")),
+        ),
+        (
+            UnionConstraint(ExtraConstraint("extra1"), ExtraConstraint("extra2")),
+            ExtraMultiConstraint(
+                ExtraConstraint("extra1", "!="),
+                ExtraConstraint("extra3"),
+                ExtraConstraint("extra4"),
+            ),
+            UnionConstraint(
+                ExtraConstraint("extra1"),
+                ExtraConstraint("extra2"),
+                ExtraMultiConstraint(
+                    ExtraConstraint("extra3"), ExtraConstraint("extra4")
+                ),
+            ),
         ),
     ],
 )

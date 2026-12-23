@@ -183,18 +183,22 @@ class UnionConstraint(BaseConstraint):
             our_simple_constraints = [
                 c for c in self._constraints if isinstance(c, Constraint)
             ]
-            their_new_constraints = []
+            remaining_constraints: list[Constraint] = []
             for their_constraint in other.constraints:
                 if any(
                     c.union(their_constraint).is_any() for c in our_simple_constraints
                 ):
                     simplified = True
                 else:
-                    their_new_constraints.append(their_constraint)
+                    remaining_constraints.append(their_constraint)
             if simplified:
-                if not their_new_constraints:
+                if not remaining_constraints:
                     return AnyConstraint()
-                return self.union(UnionConstraint(*their_new_constraints))
+                if len(remaining_constraints) == 1:
+                    return self.union(remaining_constraints[0])
+                # The remaining constraints must still all be fulfilled:
+                # (A or B) or (not A and C and D) => A or B or (C and D)
+                return self.union(other.__class__(*remaining_constraints))
 
             # (A or B) or (C and D) => nothing to do
             new_constraints = [*self._constraints, other]
