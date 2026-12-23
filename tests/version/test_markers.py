@@ -1264,8 +1264,8 @@ def test_multi_marker_union_multi_is_multi(
             (
                 'python_version >= "3.6" and python_version < "3.10"'
                 ' and platform_system == "Linux" and platform_machine == "aarch64"'
-                ' or python_version == "3.9" and platform_machine != "arm64"'
                 ' or python_version == "3.9" and platform_system != "Darwin"'
+                ' or python_version == "3.9" and platform_machine != "arm64"'
             ),
         ),
     ],
@@ -2769,6 +2769,29 @@ def test_complex_intersection() -> None:
     )
 
 
+@pytest.mark.parametrize("conjunctive", [True, False], ids=["cnf", "dnf"])
+def test_normalization_absorbs_redundant_products(conjunctive: bool) -> None:
+    # Distributing all choices would build over a million combinations, but
+    # only three clauses are needed. The last pair shares a different marker.
+    platform = parse_marker('sys_platform == "linux"')
+    python = parse_marker('python_version >= "3.12"')
+    extras = [parse_marker(f'extra == "e{i}"') for i in range(20)]
+    outer, inner = (
+        (MarkerUnion, MultiMarker) if conjunctive else (MultiMarker, MarkerUnion)
+    )
+    expression = outer(
+        *(inner(platform, extra) for extra in extras),
+        inner(python, extras[0]),
+    )
+    normalized = cnf(expression) if conjunctive else dnf(expression)
+    expected = inner.of(
+        outer.of(platform, python),
+        outer.of(platform, extras[0]),
+        outer.of(*extras),
+    )
+    assert normalized == expected
+
+
 def test_complex_intersection_with_itertools_product_duplicates() -> None:
     """
     Real-world example from https://github.com/python-poetry/poetry/issues/10250.
@@ -2826,13 +2849,13 @@ def test_complex_union_is_deterministic() -> None:
         ' and extra == "test"'
     )
     assert str(m1.union(m2)) == (
-        'python_version >= "3.12" and platform_system == "Windows"'
-        ' and sys_platform != "darwin" or sys_platform == "linux"'
+        'sys_platform != "darwin" and python_version >= "3.12"'
+        ' and platform_system == "Windows" or sys_platform == "linux"'
         ' and python_version >= "3.12" and python_version < "4.0"'
-        ' and extra == "stretch" or sys_platform == "win32"'
-        ' and python_version >= "3.12" and extra == "test" or (sys_platform == "linux"'
-        ' or sys_platform == "win32") and python_version >= "3.12"'
+        ' and extra == "stretch" or (sys_platform == "linux" or sys_platform == "win32")'
+        ' and python_version >= "3.12"'
         ' and extra == "stretch" and extra == "test" and python_version < "4.0"'
+        ' or sys_platform == "win32" and python_version >= "3.12" and extra == "test"'
     )
 
 

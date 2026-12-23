@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import functools
-import itertools
 import re
 import threading
 
@@ -1286,19 +1285,51 @@ def union(*markers: BaseMarker) -> BaseMarker:
     return min(*candidates, key=lambda x: x.complexity)
 
 
+def _all_markers_needed(
+    term: set[BaseMarker], clauses: Sequence[Sequence[BaseMarker]]
+) -> bool:
+    """Each marker must be the only choice covering at least one clause."""
+    required = set()
+    for clause in clauses:
+        matches = term.intersection(clause)
+        if len(matches) == 1:
+            required.update(matches)
+    return required == term
+
+
 def _unique_product(
     *sub_marker_lists: Sequence[BaseMarker],
 ) -> Iterator[Sequence[BaseMarker]]:
+    """Yield each combination that covers every clause with no redundant markers.
+
+    After each step, every term covers the clauses seen so far, and removing
+    any marker from it would leave at least one of those clauses uncovered.
     """
-    Returns an itertools.product of the sub_marker_lists
-    without duplicates (and equivalents) removed while maintaining order.
-    """
-    unique_sets = set()
-    for sub_marker_list in itertools.product(*sub_marker_lists):
-        sub_marker_set = frozenset(sub_marker_list)
-        if sub_marker_set not in unique_sets:
-            unique_sets.add(sub_marker_set)
-            yield sub_marker_list
+    if all(len(choices) == 1 for choices in sub_marker_lists):
+        yield tuple(dict.fromkeys(choices[0] for choices in sub_marker_lists))
+        return
+
+    terms: list[tuple[BaseMarker, ...]] = [()]
+    seen: set[BaseMarker] = set()
+    for i, choices in enumerate(sub_marker_lists):
+        clauses = sub_marker_lists[: i + 1]
+        # A or (A and B) = A, and likewise with "and" and "or" exchanged.
+        # Terms that already contain a choice absorb all their extensions.
+        expanded = []
+        for term in terms:
+            selected = set(term)
+            if not selected.isdisjoint(choices):
+                expanded.append(term)
+                continue
+            for marker in choices:
+                # Only a repeated marker can make an earlier choice redundant.
+                if marker not in seen or _all_markers_needed(
+                    selected | {marker}, clauses
+                ):
+                    expanded.append((*term, marker))
+        terms = expanded
+        seen.update(choices)
+    yield from terms
 
 
 @functools.cache
