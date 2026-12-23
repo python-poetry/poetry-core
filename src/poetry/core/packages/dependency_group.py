@@ -37,11 +37,8 @@ class DependencyGroup:
         return self._pretty_name
 
     @property
-    def dependencies(self) -> list[Dependency]:
+    def _own_dependencies(self) -> list[Dependency]:
         dependencies = self._dependencies
-        included_group_dependencies = self._resolve_included_dependency_groups(
-            dependencies_for_locking=False
-        )
 
         if not dependencies:
             # legacy mode
@@ -58,7 +55,13 @@ class DependencyGroup:
                     *(d for d in self._poetry_dependencies if d.is_optional()),
                 ]
 
-        return dependencies + included_group_dependencies
+        return dependencies
+
+    @property
+    def dependencies(self) -> list[Dependency]:
+        return self._own_dependencies + self._resolve_included_dependency_groups(
+            dependencies_for_locking=False
+        )
 
     @property
     def dependencies_for_locking(self) -> list[Dependency]:
@@ -76,7 +79,7 @@ class DependencyGroup:
                 poetry_dependencies_by_name[dep.name].append(dep)
 
             dependencies = []
-            for dep in self.dependencies:
+            for dep in self._own_dependencies:
                 if dep.name in poetry_dependencies_by_name:
                     enriched = False
                     dep_marker = dep.marker

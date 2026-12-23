@@ -167,6 +167,66 @@ def test_single_marker_normalisation() -> None:
     assert hash(m1) == hash(m2)
 
 
+@pytest.mark.parametrize(
+    ("marker_string", "expected"),
+    [
+        ('"3.8" < python_version', 'python_version > "3.8"'),
+        ('"3.8" <= python_version', 'python_version >= "3.8"'),
+        ('"3.13" > python_version', 'python_version < "3.13"'),
+        ('"3.13" >= python_version', 'python_version <= "3.13"'),
+        ('"3.12" == python_version', 'python_version == "3.12"'),
+        ('"3.12" != python_version', 'python_version != "3.12"'),
+        ("'3.12.1' <= python_full_version", 'python_full_version >= "3.12.1"'),
+        ('"linux" == sys_platform', 'sys_platform == "linux"'),
+        ('"cpython" != implementation_name', 'implementation_name != "cpython"'),
+        ('"6.0" <= platform_release', 'platform_release >= "6.0"'),
+        ('"test" == extra', 'extra == "test"'),
+        (
+            '"3.8" < python_version and "linux" == sys_platform',
+            'python_version > "3.8" and sys_platform == "linux"',
+        ),
+    ],
+)
+def test_parse_marker_with_value_on_the_left(marker_string: str, expected: str) -> None:
+    # PEP 508 allows the quoted value on either side of a comparison.
+    marker = parse_marker(marker_string)
+
+    assert marker == parse_marker(expected)
+    assert str(marker) == expected
+
+
+@pytest.mark.parametrize(
+    ("marker_string", "environment", "expected"),
+    [
+        ('"3.8" < python_version', {"python_version": "3.12"}, True),
+        ('"3.8" < python_version', {"python_version": "3.8"}, False),
+        ('"3.13" > python_version', {"python_version": "3.12"}, True),
+        ('"3.13" > python_version', {"python_version": "3.13"}, False),
+        ('"linux" == sys_platform', {"sys_platform": "linux"}, True),
+        ('"linux" == sys_platform', {"sys_platform": "win32"}, False),
+    ],
+)
+def test_validate_marker_with_value_on_the_left(
+    marker_string: str, environment: dict[str, str], expected: bool
+) -> None:
+    assert parse_marker(marker_string).validate(environment) is expected
+
+
+@pytest.mark.parametrize(
+    "marker_string",
+    [
+        # `~=` has no mirrored form, and `===` is not supported in either order.
+        '"3.8" ~= python_version',
+        '"3.8" === python_version',
+        # Ordering an extra is invalid in either order (`extra > "a"` is rejected too).
+        '"a" < extra',
+    ],
+)
+def test_parse_marker_with_value_on_the_left_stays_invalid(marker_string: str) -> None:
+    with pytest.raises(InvalidMarkerError):
+        parse_marker(marker_string)
+
+
 @pytest.mark.parametrize("operator", ["==", "!="])
 def test_single_marker_with_spaces(operator: str) -> None:
     value = "#1 SMP Wed Jun 16 20:00:10 PDT 2021"
@@ -1433,6 +1493,41 @@ def test_marker_union_not_all_empty() -> None:
     assert not union.is_empty()
 
 
+# Normalizing these markers makes them more complex, so union() and intersection()
+# return the unnormalized form, which must not keep the empty or any marker.
+UNNORMALIZED_UNION = (
+    'python_version < "3.9" and sys_platform == "win32"'
+    ' or python_version >= "3.9" and platform_machine == "aarch64"'
+)
+UNNORMALIZED_MULTI = (
+    '(python_version < "3.9" or sys_platform == "win32")'
+    ' and (python_version >= "3.9" or platform_machine == "aarch64")'
+)
+
+
+@pytest.mark.parametrize("marker", [UNNORMALIZED_UNION, UNNORMALIZED_MULTI])
+def test_union_with_empty_marker(marker: str) -> None:
+    m = parse_marker(marker)
+
+    assert str(m.union(EmptyMarker())) == marker
+    assert str(EmptyMarker().union(m)) == marker
+    assert str(union(m, EmptyMarker())) == marker
+
+
+@pytest.mark.parametrize("marker", [UNNORMALIZED_UNION, UNNORMALIZED_MULTI])
+def test_intersection_with_any_marker(marker: str) -> None:
+    m = parse_marker(marker)
+
+    assert str(m.intersect(AnyMarker())) == marker
+    assert str(AnyMarker().intersect(m)) == marker
+    assert str(intersection(m, AnyMarker())) == marker
+
+
+def test_union_and_intersection_of_identity_markers() -> None:
+    assert union(EmptyMarker(), EmptyMarker()).is_empty()
+    assert intersection(AnyMarker(), AnyMarker()).is_any()
+
+
 def test_intersect_compacts_constraints() -> None:
     m = parse_marker('python_version < "4.0"')
 
@@ -1787,6 +1882,10 @@ def test_parse_version_like_markers(marker: str, env: dict[str, str]) -> None:
             ),
             "",
         ),
+        (
+            f'{UNNORMALIZED_MULTI} and (extra == "foo" or sys_platform == "linux")',
+            UNNORMALIZED_MULTI,
+        ),
     ],
 )
 def test_without_extras(marker: str, expected: str) -> None:
@@ -2073,6 +2172,56 @@ def test_invert(marker: str, inverse: str) -> None:
 
 
 @pytest.mark.parametrize(
+    ("marker", "expected"),
+    [
+        (
+            'extra == "a" and extra == "b" or extra == "a" and extra != "b"',
+            'extra == "a"',
+        ),
+        (
+            (
+                'extra == "a" and extra == "b" or extra == "a" and extra != "b"'
+                ' or extra != "a" and extra == "b" or extra != "a" and extra != "b"'
+            ),
+            "",
+        ),
+        (
+            (
+                'extra == "a" and extra != "b" or extra != "a" and extra == "b"'
+                ' or extra != "a" and extra != "b"'
+            ),
+            'extra != "a" or extra != "b"',
+        ),
+        (
+            (
+                'sys_platform == "linux" and extra == "a" and extra == "b"'
+                ' or sys_platform == "linux" and extra == "a" and extra != "b"'
+            ),
+            'sys_platform == "linux" and extra == "a"',
+        ),
+        # not redundant because both extras differ
+        (
+            'extra == "a" and extra == "b" or extra != "a" and extra != "b"',
+            'extra == "a" and extra == "b" or extra != "a" and extra != "b"',
+        ),
+        # not redundant because the platforms differ
+        (
+            (
+                'sys_platform == "linux" and extra == "a" and extra == "b"'
+                ' or sys_platform == "win32" and extra == "a" and extra != "b"'
+            ),
+            (
+                'sys_platform == "linux" and extra == "a" and extra == "b"'
+                ' or sys_platform == "win32" and extra == "a" and extra != "b"'
+            ),
+        ),
+    ],
+)
+def test_union_should_drop_redundant_extras(marker: str, expected: str) -> None:
+    assert str(parse_marker(marker)) == expected
+
+
+@pytest.mark.parametrize(
     "marker, expected",
     [
         (
@@ -2090,6 +2239,27 @@ def test_union_should_drop_markers_if_their_complement_is_present(
     m = parse_marker(marker)
 
     assert parse_marker(expected) == m
+
+
+@pytest.mark.parametrize(
+    ("extras", "expected"),
+    [
+        (set(), True),
+        ({"a"}, False),
+        ({"a", "b"}, True),
+        ({"a", "c"}, False),
+        ({"a", "d"}, False),
+        ({"a", "c", "d"}, True),
+    ],
+)
+def test_union_of_partially_inverse_extra_markers_keeps_conjunction(
+    extras: set[str], expected: bool
+) -> None:
+    m1 = parse_marker('extra != "a" or extra == "b"')
+    m2 = parse_marker('extra == "a" and extra == "c" and extra == "d"')
+
+    assert m1.union(m2).validate({"extra": extras}) is expected
+    assert m2.union(m1).validate({"extra": extras}) is expected
 
 
 def test_inverse_atomic_markers() -> None:
