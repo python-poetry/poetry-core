@@ -261,9 +261,6 @@ SingleMarkerConstraint = TypeVar(
 
 class SingleMarkerLike(BaseMarker, ABC, Generic[SingleMarkerConstraint]):
     def __init__(self, name: str, constraint: SingleMarkerConstraint) -> None:
-        from poetry.core.constraints.generic import (
-            parse_constraint as parse_generic_constraint,
-        )
         from poetry.core.constraints.generic import parse_extra_constraint
         from poetry.core.constraints.version import parse_marker_version_constraint
 
@@ -277,7 +274,8 @@ class SingleMarkerLike(BaseMarker, ABC, Generic[SingleMarkerConstraint]):
         elif name == "extra":
             self._parser = parse_extra_constraint
         else:
-            self._parser = parse_generic_constraint
+            # Environment values are literal strings, not constraint expressions.
+            self._parser = Constraint
 
     @property
     def name(self) -> str:
@@ -1091,6 +1089,17 @@ def parse_marker(marker: str) -> BaseMarker:
     return markers
 
 
+# Operators of a comparison with the operands swapped (`"3.8" < python_version`).
+_SWAPPED_OPERATORS = {
+    "==": "==",
+    "!=": "!=",
+    "<": ">",
+    "<=": ">=",
+    ">": "<",
+    ">=": "<=",
+}
+
+
 def _compact_markers(
     tree_elements: Tree, tree_prefix: str = "", top_level: bool = True
 ) -> BaseMarker:
@@ -1122,6 +1131,12 @@ def _compact_markers(
             }
             if swapped_name_value:
                 name, value = value, name
+                # `"3.8" < python_version` means `python_version > "3.8"`. Only `in` and
+                # `not in` keep the swapped form, because they mean something else then.
+                if op in _SWAPPED_OPERATORS:
+                    op = _SWAPPED_OPERATORS[op]
+                    swapped_name_value = False
+                    stringed_value = False
 
             value = value[1:-1]
 
@@ -1205,6 +1220,13 @@ def detect_recursion(func: Callable[..., BaseMarker]) -> Callable[..., BaseMarke
 
 @detect_recursion
 def intersection(*markers: BaseMarker) -> BaseMarker:
+    # An "any" marker does not change an intersection. Drop it before building
+    # the unnormalized candidate, which may be returned as is and would then
+    # render the "any" marker as an empty "()".
+    markers = tuple(m for m in markers if not m.is_any())
+    if not markers:
+        return AnyMarker()
+
     # Sometimes normalization makes it more complicated instead of simple
     # -> choose candidate with the least complexity
     unnormalized: BaseMarker = MultiMarker(*markers)
@@ -1232,6 +1254,13 @@ def intersection(*markers: BaseMarker) -> BaseMarker:
 
 @detect_recursion
 def union(*markers: BaseMarker) -> BaseMarker:
+    # An empty marker does not change a union. Drop it before building the
+    # unnormalized candidate, which may be returned as is and would then
+    # render the empty marker as "<empty>".
+    markers = tuple(m for m in markers if not m.is_empty())
+    if not markers:
+        return EmptyMarker()
+
     # Sometimes normalization makes it more complicated instead of simple
     # -> choose candidate with the least complexity
     unnormalized: BaseMarker = MarkerUnion(*markers)

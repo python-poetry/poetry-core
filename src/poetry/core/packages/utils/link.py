@@ -165,25 +165,31 @@ class Link:
         scheme, netloc, path, query, _fragment = urlparse.urlsplit(self.url)
         return urlparse.urlunsplit((scheme, netloc, path, query, None))
 
-    _egg_fragment_re = re.compile(r"[#&]egg=([^&]*)")
+    @property
+    def _fragment(self) -> str:
+        # The first "#" always starts the fragment,
+        # so we do not need a more expensive urlsplit.
+        return self.url.partition("#")[2]
+
+    _egg_fragment_re = re.compile(r"(?:^|&)egg=([^&]*)")
 
     @cached_property
     def egg_fragment(self) -> str | None:
-        match = self._egg_fragment_re.search(self.url)
+        match = self._egg_fragment_re.search(self._fragment)
         if not match:
             return None
         return match.group(1)
 
-    _subdirectory_fragment_re = re.compile(r"[#&]subdirectory=([^&]*)")
+    _subdirectory_fragment_re = re.compile(r"(?:^|&)subdirectory=([^&]*)")
 
     @cached_property
     def subdirectory_fragment(self) -> str | None:
-        match = self._subdirectory_fragment_re.search(self.url)
+        match = self._subdirectory_fragment_re.search(self._fragment)
         if not match:
             return None
         return match.group(1)
 
-    _hash_re = re.compile(r"(sha1|sha224|sha384|sha256|sha512|md5)=([a-f0-9]+)")
+    _hash_re = re.compile(r"(?:^|&)(sha1|sha224|sha384|sha256|sha512|md5)=([a-f0-9]+)")
 
     @cached_property
     def has_metadata(self) -> bool:
@@ -212,7 +218,7 @@ class Link:
     def hashes(self) -> Mapping[str, str]:
         if self._hashes:
             return self._hashes
-        match = self._hash_re.search(self.url)
+        match = self._hash_re.search(self._fragment)
         if match:
             return {match.group(1): match.group(2)}
         return {}

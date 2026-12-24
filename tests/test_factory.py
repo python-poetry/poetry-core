@@ -697,6 +697,54 @@ def test_create_poetry_classifiers(
     assert poetry.package.all_classifiers == expected
 
 
+@pytest.mark.parametrize("legacy_classifiers", [False, True])
+def test_create_poetry_empty_static_classifiers(
+    tmp_path: Path, legacy_classifiers: bool
+) -> None:
+    content = """\
+[project]
+name = "foo"
+version = "1"
+requires-python = "3.10"
+classifiers = []
+"""
+    if legacy_classifiers:
+        content += """\
+[tool.poetry]
+classifiers = ["Topic :: Software Development :: Libraries :: Python Modules"]
+"""
+    (tmp_path / "pyproject.toml").write_text(content, encoding="utf-8")
+    poetry = Factory().create_poetry(tmp_path)
+
+    assert poetry.package.classifiers == []
+    assert poetry.package.all_classifiers == []
+
+
+@pytest.mark.parametrize("scripts", [None, "{}", '{current = "foo:current"}'])
+@pytest.mark.parametrize(
+    "legacy_script",
+    ['"foo:legacy"', '{reference = "foo:legacy", type = "console"}'],
+)
+def test_create_poetry_console_scripts(
+    scripts: str | None, legacy_script: str, tmp_path: Path
+) -> None:
+    content = '[project]\nname = "foo"\nversion = "1"\n'
+    if scripts is not None:
+        content += f"scripts = {scripts}\n"
+    content += f"[tool.poetry.scripts]\nlegacy = {legacy_script}\n"
+    (tmp_path / "pyproject.toml").write_text(content, encoding="utf-8")
+
+    poetry = Factory().create_poetry(tmp_path)
+
+    if scripts is None:
+        expected = {"console-scripts": {"legacy": "foo:legacy"}}
+    elif scripts == "{}":
+        expected = {}
+    else:
+        expected = {"console-scripts": {"current": "foo:current"}}
+    assert poetry.package.entry_points == expected
+
+
 def test_create_poetry_inline_readme_text(tmp_path: Path) -> None:
     pyproject = tmp_path / "pyproject.toml"
     pyproject.write_text(
@@ -731,6 +779,19 @@ def test_create_poetry_empty_readme(tmp_path: Path) -> None:
     poetry = Factory().create_poetry(tmp_path)
 
     assert not poetry.package.readmes
+
+
+def test_create_poetry_with_empty_project_entry_points(tmp_path: Path) -> None:
+    pyproject = tmp_path / "pyproject.toml"
+    pyproject.write_text(
+        '[project]\nname="foo"\nversion="1"\ndescription = ""\n'
+        "entry-points = {}\n\n"
+        '[tool.poetry.plugins."foo"]\nbar = "foo:bar"\n',
+        encoding="utf-8",
+    )
+    poetry = Factory().create_poetry(tmp_path)
+
+    assert poetry.package.entry_points == {}
 
 
 def test_validate() -> None:
