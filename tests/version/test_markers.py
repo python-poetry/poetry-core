@@ -3100,3 +3100,17 @@ def test_merging_python_version_and_python_full_version(
 
     union = parse_marker(m).union(parse_marker(m2))
     assert str(union) == expected_union
+
+
+@pytest.mark.parametrize(
+    "marker,extra,expected",
+    [
+        ("extra in 'a b c'", "a", True),
+        ("extra in 'a b c'", "b", True),
+        ("extra in 'a b c'", "d", False),
+        ("extra not in 'a b c'", "d", True),
+        ("extra not in 'a b c'", "a", False),
+    ],
+)
+def test_extra_in_operator(marker: str, extra: str, expected: bool) -> None:
+    assert parse_marker(marker).validate({"extra": extra}) is expected

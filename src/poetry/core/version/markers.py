@@ -20,6 +20,7 @@ from poetry.core.constraints.generic import BaseConstraint
 from poetry.core.constraints.generic import Constraint
 from poetry.core.constraints.generic import MultiConstraint
 from poetry.core.constraints.generic import UnionConstraint
+from poetry.core.constraints.generic.constraint import ExtraConstraint
 from poetry.core.constraints.generic.parser import STR_CMP_CONSTRAINT
 from poetry.core.constraints.version import VersionConstraint
 from poetry.core.constraints.version import VersionRange
@@ -305,12 +306,15 @@ class SingleMarkerLike(BaseMarker, ABC, Generic[SingleMarkerConstraint]):
             if isinstance(extras, str):
                 extras = {extras}
             extras = {canonicalize_name(extra) for extra in extras}
-            assert isinstance(self._constraint, Constraint)
-            normalized_value = canonicalize_name(self._constraint.value)
-            if self._constraint.operator == "==":
-                return normalized_value in extras
-            assert self._constraint.operator == "!="
-            return normalized_value not in extras
+            if isinstance(self._constraint, Constraint):
+                normalized_value = canonicalize_name(self._constraint.value)
+                if self._constraint.operator == "==":
+                    return normalized_value in extras
+                assert self._constraint.operator == "!="
+                return normalized_value not in extras
+            return any(
+                self._constraint.allows(ExtraConstraint(extra)) for extra in extras
+            )
 
         # The type of constraint returned by the parser matches our constraint: either
         # both are BaseConstraint or both are VersionConstraint. But it's hard for mypy
