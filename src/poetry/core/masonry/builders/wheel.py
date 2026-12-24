@@ -11,6 +11,7 @@ import subprocess
 import sys
 import sysconfig
 import tempfile
+import warnings
 import zipfile
 
 from base64 import urlsafe_b64encode
@@ -433,14 +434,42 @@ for t in packaging_tags.sys_tags():
             )
         return output.strip().splitlines()
 
+    @staticmethod
+    def _warn_on_native_linux_tag(platform_tag: str) -> None:
+        """Warn that a native linux_* tag is not accepted by PyPI.
+
+        A native tag such as ``linux_x86_64`` only describes the build
+        machine.  PyPI rejects such wheels
+        (https://peps.python.org/pep-0513/); portable ``manylinux_*`` /
+        ``musllinux_*`` tags assert policy compliance that the build
+        interpreter's supported tags cannot prove.  Point authors at the
+        supported repair path instead of relabeling the wheel here.
+        """
+        if not platform_tag.startswith("linux_"):
+            return
+        warnings.warn(
+            f"Building a wheel with the native platform tag '{platform_tag}': "
+            "'linux_*' tags describe only the build machine and PyPI does "
+            "not accept them (https://peps.python.org/pep-0513/). To publish "
+            "a portable Linux wheel, repair the built wheel with "
+            "`auditwheel repair` (or build it with cibuildwheel), which "
+            "verifies manylinux/musllinux policy compliance and rewrites "
+            "the tag accordingly.",
+            UserWarning,
+            stacklevel=3,
+        )
+
     @property
     def tag(self) -> str:
         if self._package.build_script:
             if self.executable != Path(sys.executable):
                 # poetry-core is not run in the build environment
                 # -> this is probably not a PEP 517 build but a poetry build
-                return self._get_sys_tags()[0]
+                selected = self._get_sys_tags()[0]
+                self._warn_on_native_linux_tag(selected.rpartition("-")[2])
+                return selected
             sys_tag = next(packaging.tags.sys_tags())
+            self._warn_on_native_linux_tag(sys_tag.platform)
             tag = (sys_tag.interpreter, sys_tag.abi, sys_tag.platform)
         else:
             platform = "any"
