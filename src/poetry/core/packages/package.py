@@ -14,7 +14,7 @@ from poetry.core.constraints.version import parse_marker_version_constraint
 from poetry.core.constraints.version.exceptions import ParseConstraintError
 from poetry.core.packages.dependency_group import MAIN_GROUP
 from poetry.core.packages.specification import PackageSpecification
-from poetry.core.utils.patterns import AUTHOR_REGEX
+from poetry.core.utils.helpers import parse_person
 from poetry.core.version.exceptions import InvalidVersionError
 
 
@@ -248,34 +248,14 @@ class Package(PackageSpecification):
         if not self.authors:
             return {"name": None, "email": None}
 
-        m = AUTHOR_REGEX.match(self.authors[0])
-
-        if m is None:
-            raise ValueError(
-                "Invalid author string. Must be in the format: "
-                "John Smith <john@example.com>"
-            )
-
-        name = m.group("name")
-        email = m.group("email")
-
+        name, email = parse_person(self.authors[0], "author")
         return {"name": name, "email": email}
 
     def _get_maintainer(self) -> dict[str, str | None]:
         if not self.maintainers:
             return {"name": None, "email": None}
 
-        m = AUTHOR_REGEX.match(self.maintainers[0])
-
-        if m is None:
-            raise ValueError(
-                "Invalid maintainer string. Must be in the format: "
-                "John Smith <john@example.com>"
-            )
-
-        name = m.group("name")
-        email = m.group("email")
-
+        name, email = parse_person(self.maintainers[0], "maintainer")
         return {"name": name, "email": email}
 
     @property

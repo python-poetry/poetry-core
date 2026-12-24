@@ -55,6 +55,14 @@ def test_package_authors() -> None:
     assert package.author_name == "John Doe"
     assert package.author_email is None
 
+    package.authors = ["email-only@example.com"]
+    assert package.author_name is None
+    assert package.author_email == "email-only@example.com"
+
+    package.maintainers = ["maintainer@example.com"]
+    assert package.maintainer_name is None
+    assert package.maintainer_email == "maintainer@example.com"
+
 
 def test_package_authors_invalid() -> None:
     package = Package("foo", "0.1.0")
