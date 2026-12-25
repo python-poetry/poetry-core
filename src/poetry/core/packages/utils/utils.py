@@ -269,6 +269,12 @@ def create_nested_marker(
     elif isinstance(constraint, Constraint):
         marker = f'{name} {constraint.operator} "{constraint.value}"'
     elif isinstance(constraint, VersionUnion):
+        excluded = constraint.excluded_single_version
+        if excluded is not None and excluded.precision >= 3:
+            if name == "python_version":
+                name = "python_full_version"
+            return f'{name} != "{excluded.text}"'
+
         parts = [create_nested_marker(name, c) for c in constraint.ranges]
         glue = " or "
         parts = [f"({part})" for part in parts]

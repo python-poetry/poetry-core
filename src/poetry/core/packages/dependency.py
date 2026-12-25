@@ -14,6 +14,8 @@ from packaging.utils import canonicalize_name
 from poetry.core.constraints.generic import parse_constraint as parse_generic_constraint
 from poetry.core.constraints.version import parse_constraint
 from poetry.core.constraints.version import parse_marker_version_constraint
+from poetry.core.constraints.version.parser import parse_basic_constraint
+from poetry.core.constraints.version.parser import split_constraints
 from poetry.core.packages.dependency_group import MAIN_GROUP
 from poetry.core.packages.specification import PackageSpecification
 from poetry.core.packages.utils.utils import contains_group_without_marker
@@ -212,14 +214,18 @@ class Dependency(PackageSpecification):
         requirement = self.complete_pretty_name
 
         constraint = self.constraint
+        # Intersecting specifiers can change whether prereleases are requested.
+        groups = split_constraints(self.pretty_constraint)
+        if len(groups) == 1 and not constraint.is_any() and not constraint.is_empty():
+            parts = [_pep_508_specifier(part) for part in groups[0]]
+            if None not in parts:
+                return f"{requirement} ({','.join(filter(None, parts))})"
+
         if isinstance(constraint, VersionUnion):
             if (
                 constraint.excludes_single_version
                 or constraint.excludes_single_wildcard_range
             ):
-                # This branch is a short-circuit logic for special cases and
-                # avoids having to split and parse constraint again. This has
-                # no functional difference with the logic in the else branch.
                 requirement += f" ({constraint})"
             else:
                 constraints = ",".join(
@@ -468,9 +474,9 @@ class Dependency(PackageSpecification):
             if version:
                 dep._constraint = parse_constraint(version)
         else:
-            constraint: VersionConstraint | str
-            constraint = req.constraint if req.pretty_constraint else "*"
-            dep = Dependency(name, constraint, extras=req.extras, groups=groups)
+            dep = Dependency(
+                name, req.pretty_constraint, extras=req.extras, groups=groups
+            )
 
         if req.marker:
             dep.marker = req.marker
@@ -505,6 +511,32 @@ class Dependency(PackageSpecification):
 
     def __repr__(self) -> str:
         return f"<{self.__class__.__name__} {self}>"
+
+
+def _pep_508_specifier(part: str) -> str | None:
+    """Return None if a Poetry term cannot be exported in isolation."""
+    from poetry.core.constraints.version import VersionRange
+    from poetry.core.constraints.version.patterns import TILDE_PEP440_CONSTRAINT
+
+    if basic := parse_basic_constraint(part):
+        op, version, wildcard = basic
+        if version.is_local() and op not in ("==", "!="):
+            return None
+        if wildcard and (
+            version.is_unstable() or version.is_postrelease() or version.is_local()
+        ):
+            return None
+        return f"{op}{version}{'.*' if wildcard else ''}"
+
+    constraint = parse_constraint(part)
+    if constraint.is_any():
+        return ""
+    assert isinstance(constraint, VersionRange) and constraint.min is not None
+    if constraint.min.is_local():
+        return None
+    if TILDE_PEP440_CONSTRAINT.match(part) and constraint.min.precision > 1:
+        return f"~={constraint.min}"
+    return constraint.to_string_with_bounds()
 
 
 def _make_file_or_dir_dep(

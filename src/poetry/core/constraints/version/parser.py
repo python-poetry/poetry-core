@@ -48,6 +48,17 @@ def parse_marker_version_constraint(
     )
 
 
+def split_constraints(constraints: str) -> list[list[str]]:
+    # Allow trailing commas for robustness.
+    return [
+        re.split(
+            r"(?<!^)(?<![\^~=>< ,]) *(?<!-)[, ](?!-) *(?!,|$)",
+            group.rstrip(",").rstrip(),
+        )
+        for group in re.split(r"\s*\|\|?\s*", constraints.strip())
+    ]
+
+
 def _parse_constraint(
     constraints: str, *, is_marker_constraint: bool = False, pep440: bool = True
 ) -> VersionConstraint:
@@ -56,22 +67,15 @@ def _parse_constraint(
 
         return VersionRange()
 
-    or_constraints = re.split(r"\s*\|\|?\s*", constraints.strip())
     or_groups = []
-    for or_constraint in or_constraints:
-        # allow trailing commas for robustness (even though it may not be
-        # standard-compliant it seems to occur in some packages)
-        or_constraint = or_constraint.rstrip(",").rstrip()
-        and_constraints = re.split(
-            r"(?<!^)(?<![\^~=>< ,]) *(?<!-)[, ](?!-) *(?!,|$)", or_constraint
-        )
+    for and_constraints in split_constraints(constraints):
         constraint_objects = []
 
         if len(and_constraints) > 1:
-            for constraint in and_constraints:
+            for part in and_constraints:
                 constraint_objects.append(
                     parse_single_constraint(
-                        constraint,
+                        part,
                         is_marker_constraint=is_marker_constraint,
                         pep440=pep440,
                     )
@@ -102,18 +106,39 @@ def _parse_constraint(
         return VersionUnion.of(*or_groups)
 
 
+def parse_basic_constraint(constraint: str) -> tuple[str, Version, bool] | None:
+    from poetry.core.constraints.version.patterns import BASIC_CONSTRAINT
+    from poetry.core.constraints.version.patterns import X_CONSTRAINT
+    from poetry.core.constraints.version.version import Version
+
+    m = X_CONSTRAINT.match(constraint) or BASIC_CONSTRAINT.match(constraint)
+    if not m:
+        return None
+
+    text = m.group("version")
+    try:
+        version = Version.parse("0.0-dev" if text == "dev" else text)
+    except InvalidVersionError as e:
+        raise ParseConstraintError(
+            f"Could not parse version constraint: {constraint}"
+        ) from e
+
+    op = m.group("op")
+    if op in ("<", "<=", ">", ">="):
+        return op, version, False
+    wildcard = m.re is X_CONSTRAINT or m.group("wildcard") is not None
+    return "!=" if op == "!=" else "==", version, wildcard
+
+
 def parse_single_constraint(
     constraint: str, *, is_marker_constraint: bool = False, pep440: bool = True
 ) -> VersionConstraint:
-    from poetry.core.constraints.version.patterns import BASIC_CONSTRAINT
     from poetry.core.constraints.version.patterns import BASIC_RELEASE_CONSTRAINT
     from poetry.core.constraints.version.patterns import CARET_CONSTRAINT
     from poetry.core.constraints.version.patterns import TILDE_CONSTRAINT
     from poetry.core.constraints.version.patterns import TILDE_PEP440_CONSTRAINT
-    from poetry.core.constraints.version.patterns import X_CONSTRAINT
     from poetry.core.constraints.version.version import Version
     from poetry.core.constraints.version.version_range import VersionRange
-    from poetry.core.constraints.version.version_union import VersionUnion
     from poetry.core.version.pep440.segments import Release
 
     def canon_max(v: Version) -> Version:
@@ -180,36 +205,9 @@ def parse_single_constraint(
             version, canon_max(version.next_breaking()), include_min=True
         )
 
-    # X Range
-    m = X_CONSTRAINT.match(constraint)
-    if m:
-        op = m.group("op")
-
-        try:
-            return _make_x_constraint_range(
-                version=Version.parse(m.group("version")),
-                invert=op == "!=",
-                is_marker_constraint=is_marker_constraint,
-            )
-        except ValueError:
-            raise ValueError(f"Could not parse version constraint: {constraint}")
-
     # Basic comparator
-    m = BASIC_CONSTRAINT.match(constraint)
-    if m:
-        op = m.group("op")
-        version_string = m.group("version")
-
-        if version_string == "dev":
-            version_string = "0.0-dev"
-
-        try:
-            version = Version.parse(version_string)
-        except InvalidVersionError as e:
-            raise ParseConstraintError(
-                f"Could not parse version constraint: {constraint}"
-            ) from e
-
+    if basic := parse_basic_constraint(constraint):
+        op, version, wildcard = basic
         if op == "<":
             return VersionRange(max=canon_max(version))
         if op == "<=":
@@ -219,7 +217,7 @@ def parse_single_constraint(
         if op == ">=":
             return VersionRange(min=version, include_min=True)
 
-        if m.group("wildcard") is not None:
+        if wildcard:
             return _make_x_constraint_range(
                 version=version,
                 invert=op == "!=",
@@ -227,13 +225,7 @@ def parse_single_constraint(
             )
 
         if op == "!=":
-            # PEP 440 strict equality: ``!=V`` excludes exactly ``V``, *not* its
-            # prereleases (unlike the ordered ``<V`` comparison).  We therefore
-            # leave the upper piece raw; ``2.0.dev1`` correctly matches ``!=2``.
-            return VersionUnion(
-                VersionRange(max=version),
-                VersionRange(min=version),
-            )
+            return VersionRange().difference(version)
 
         return version
 
@@ -263,11 +255,7 @@ def parse_single_constraint(
         if op == ">=":
             return VersionRange(min=version, include_min=True)
         if op == "!=":
-            # See PEP 440 ``!=V`` note above (basic constraint branch).
-            return VersionUnion(
-                VersionRange(max=version),
-                VersionRange(min=version),
-            )
+            return VersionRange().difference(version)
         return version
 
     raise ParseConstraintError(f"Could not parse version constraint: {constraint}")
