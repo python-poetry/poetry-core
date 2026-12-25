@@ -586,3 +586,22 @@ def test_get_ignored_files_empty_repo(tmp_path: Path) -> None:
     git = Git()
     result = git.get_ignored_files(folder=repo_path)
     assert result == []
+
+
+@pytest.mark.parametrize("env", [{}, {"GIT_TRACE": "1"}])
+def test_get_ignored_files_special_characters(
+    tmp_path: Path, mocker: MockerFixture, env: dict[str, str]
+) -> None:
+    """Paths must not be quoted or mixed with messages that git writes to stderr."""
+    repo_path = tmp_path / "repo"
+    repo_path.mkdir()
+    assert subprocess.check_call([executable(), "init"], cwd=repo_path) == 0
+    (repo_path / ".gitignore").write_text("*.csv", encoding="utf-8")
+    ignored_files = {"données.csv", "with space.csv", "日本.csv"}
+    for file in ignored_files:
+        (repo_path / file).touch()
+
+    mocker.patch.dict(os.environ, env)
+
+    result = Git().get_ignored_files(folder=repo_path)
+    assert set(result) == ignored_files
