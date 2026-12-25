@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import functools
-import itertools
 import re
 import threading
 
@@ -1187,9 +1186,7 @@ def cnf(marker: BaseMarker) -> BaseMarker:
         sub_marker_lists = [
             m.markers if isinstance(m, MultiMarker) else [m] for m in cnf_markers
         ]
-        return MultiMarker.of(
-            *[MarkerUnion.of(*c) for c in _unique_product(*sub_marker_lists)]
-        )
+        return MultiMarker.of(*_distribute(MarkerUnion, sub_marker_lists))
 
     if isinstance(marker, MultiMarker):
         return MultiMarker.of(*[cnf(m) for m in marker.markers])
@@ -1205,9 +1202,7 @@ def dnf(marker: BaseMarker) -> BaseMarker:
         sub_marker_lists = [
             m.markers if isinstance(m, MarkerUnion) else [m] for m in dnf_markers
         ]
-        return MarkerUnion.of(
-            *[MultiMarker.of(*c) for c in _unique_product(*sub_marker_lists)]
-        )
+        return MarkerUnion.of(*_distribute(MultiMarker, sub_marker_lists))
 
     if isinstance(marker, MarkerUnion):
         return MarkerUnion.of(*[dnf(m) for m in marker.markers])
@@ -1302,19 +1297,75 @@ def union(*markers: BaseMarker) -> BaseMarker:
     return min(*candidates, key=lambda x: x.complexity)
 
 
-def _unique_product(
-    *sub_marker_lists: Sequence[BaseMarker],
-) -> Iterator[Sequence[BaseMarker]]:
-    """
-    Returns an itertools.product of the sub_marker_lists
-    without duplicates (and equivalents) removed while maintaining order.
-    """
-    unique_sets = set()
-    for sub_marker_list in itertools.product(*sub_marker_lists):
-        sub_marker_set = frozenset(sub_marker_list)
-        if sub_marker_set not in unique_sets:
-            unique_sets.add(sub_marker_set)
-            yield sub_marker_list
+def _absorbs_version(
+    selected: BaseMarker, choice: BaseMarker, combine: type[MultiMarker | MarkerUnion]
+) -> bool:
+    """A stricter bound wins in an intersection, a looser bound in a union."""
+    if not (
+        isinstance(selected, SingleMarker)
+        and isinstance(choice, SingleMarker)
+        and selected.name == choice.name
+        and isinstance(selected.constraint, VersionConstraint)
+        and isinstance(choice.constraint, VersionConstraint)
+    ):
+        return False
+
+    if combine is MarkerUnion:
+        return selected.constraint.allows_all(choice.constraint)
+    return choice.constraint.allows_all(selected.constraint)
+
+
+def _all_markers_needed(
+    term: set[BaseMarker], clauses: Sequence[Sequence[BaseMarker]]
+) -> bool:
+    """Each marker must be the only choice covering at least one clause."""
+    required = set()
+    for clause in clauses:
+        matches = term.intersection(clause)
+        if len(matches) == 1:
+            required.update(matches)
+    return required == term
+
+
+def _distribute(
+    combine: type[MultiMarker | MarkerUnion],
+    clauses: Sequence[Sequence[BaseMarker]],
+) -> Iterator[BaseMarker]:
+    """Distribute clauses, avoiding products that a shorter term already covers."""
+    if all(len(choices) == 1 for choices in clauses):
+        yield combine.of(*(choices[0] for choices in clauses))
+        return
+
+    terms: list[tuple[BaseMarker, ...]] = [()]
+    seen: set[BaseMarker] = set()
+    for i, choices in enumerate(clauses):
+        covered = set(choices)
+        if len(choices) > 1:
+            # For example, x < 2 already satisfies (x < 3 or B). Don't
+            # branch on that clause if the term already contains x < 2.
+            covered.update(
+                marker
+                for marker in seen
+                if any(_absorbs_version(marker, choice, combine) for choice in choices)
+            )
+        # A or (A and B) = A, and likewise with "and" and "or" exchanged.
+        # Terms that already contain a choice absorb all their extensions.
+        expanded = []
+        for term in terms:
+            selected = set(term)
+            if not selected.isdisjoint(covered):
+                expanded.append(term)
+                continue
+            for marker in choices:
+                # Only a repeated marker can make an earlier choice redundant.
+                if marker not in seen or _all_markers_needed(
+                    selected | {marker}, clauses[: i + 1]
+                ):
+                    expanded.append((*term, marker))
+        terms = expanded
+        seen.update(choices)
+    for term in terms:
+        yield combine.of(*term)
 
 
 @functools.cache
