@@ -245,38 +245,53 @@ class Package(PackageSpecification):
         self._version = version
 
     def _get_author(self) -> dict[str, str | None]:
-        if not self.authors:
-            return {"name": None, "email": None}
-
-        m = AUTHOR_REGEX.match(self.authors[0])
-
-        if m is None:
-            raise ValueError(
-                "Invalid author string. Must be in the format: "
-                "John Smith <john@example.com>"
-            )
-
-        name = m.group("name")
-        email = m.group("email")
-
-        return {"name": name, "email": email}
+        return self._get_people(self.authors, "author")
 
     def _get_maintainer(self) -> dict[str, str | None]:
-        if not self.maintainers:
-            return {"name": None, "email": None}
+        return self._get_people(self.maintainers, "maintainer")
 
-        m = AUTHOR_REGEX.match(self.maintainers[0])
+    @staticmethod
+    def _get_people(people: Sequence[str], kind: str) -> dict[str, str | None]:
+        # Core metadata has a single Author/Author-email (and Maintainer)
+        # header, so all entries are joined into comma-separated lists
+        # instead of dropping everyone after the first. With more than
+        # one person, anyone with an address goes in the email header as
+        # "Name <email>" so the name/address pairing is not lost; only
+        # name-only entries stay in the name header. A single person
+        # keeps the historical split (bare email, name in the name
+        # header) so existing single-author metadata is unchanged.
+        names: list[str] = []
+        emails: list[str] = []
+        multiple = len(people) > 1
 
-        if m is None:
-            raise ValueError(
-                "Invalid maintainer string. Must be in the format: "
-                "John Smith <john@example.com>"
-            )
+        for person in people:
+            m = AUTHOR_REGEX.match(person)
 
-        name = m.group("name")
-        email = m.group("email")
+            if m is None:
+                raise ValueError(
+                    f"Invalid {kind} string. Must be in the format: "
+                    "John Smith <john@example.com>"
+                )
 
-        return {"name": name, "email": email}
+            name = m.group("name")
+            if email := m.group("email"):
+                if multiple:
+                    emails.append(f"{name} <{email}>")
+                else:
+                    names.append(name)
+                    emails.append(email)
+            elif "@" in name and " " not in name.strip():
+                # Email-only entry ({"email": ...} in [project] authors
+                # becomes a bare address): it belongs in the email
+                # header, not the name header.
+                emails.append(name.strip())
+            else:
+                names.append(name)
+
+        return {
+            "name": ", ".join(names) or None,
+            "email": ", ".join(emails) or None,
+        }
 
     @property
     def python_versions(self) -> str:
