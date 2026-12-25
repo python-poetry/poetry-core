@@ -203,7 +203,7 @@ class PEP440Version:
         return self.__class__(epoch=self.epoch, release=release)
 
     def next_stable(self) -> Self:
-        release = self.release.next() if self.is_stable() else self.release
+        release = self.release.next() if self._is_increment_required() else self.release
         return self.__class__(epoch=self.epoch, release=release, local=self.local)
 
     def next_prerelease(self, next_phase: bool = False) -> Self:
