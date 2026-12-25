@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import re
 import subprocess
 
@@ -271,10 +272,11 @@ class Git:
                 folder.as_posix(),
             ]
 
-        args += ["ls-files", "--others", "-i", "--exclude-standard"]
-        output = self.run(*args).strip()
+        # Without "-z", git quotes and escapes paths with non-ASCII characters.
+        args += ["ls-files", "-z", "--others", "-i", "--exclude-standard"]
+        output = self.run(*args)
 
-        return output.split("\n") if output else []
+        return [path for path in output.split("\0") if path]
 
     def run(self, *args: Any, **kwargs: Any) -> str:
         folder = kwargs.pop("folder", None)
@@ -287,10 +289,8 @@ class Git:
                 *args,
             )
 
-        return (
-            subprocess.check_output(
-                [executable(), *list(args)], stderr=subprocess.STDOUT
-            )
-            .decode()
-            .strip()
-        )
+        # Keep stderr separate so that warnings do not end up in the output.
+        # Leading whitespace is kept because it can be part of a path.
+        return os.fsdecode(
+            subprocess.check_output([executable(), *list(args)], stderr=subprocess.PIPE)
+        ).rstrip()
