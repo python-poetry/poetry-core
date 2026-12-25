@@ -207,3 +207,20 @@ def test_file_dependency_string_representation(
     if constraint:
         dependency.constraint = constraint
     assert str(dependency) == expected
+
+
+def test_file_dependency_resolves_symlinked_absolute_path(tmp_path: Path) -> None:
+    (tmp_path / "real").mkdir()
+    (tmp_path / "real" / "demo.tar.gz").touch()
+    link = tmp_path / "link"
+    try:
+        link.symlink_to(tmp_path / "real", target_is_directory=True)
+    except OSError:
+        pytest.skip("symlinks not supported")
+
+    dependency = FileDependency("demo", link / "demo.tar.gz")
+
+    assert dependency.full_path == (tmp_path / "real" / "demo.tar.gz").resolve()
+    assert dependency.source_url == dependency.full_path.as_posix()
+    assert dependency.path == link / "demo.tar.gz"
+    assert dependency.to_pep_508() == f"demo @ {(link / 'demo.tar.gz').as_uri()}"
