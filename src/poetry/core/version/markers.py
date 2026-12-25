@@ -304,12 +304,28 @@ class SingleMarkerLike(BaseMarker, ABC, Generic[SingleMarkerConstraint]):
             if isinstance(extras, str):
                 extras = {extras}
             extras = {canonicalize_name(extra) for extra in extras}
-            assert isinstance(self._constraint, Constraint)
-            normalized_value = canonicalize_name(self._constraint.value)
-            if self._constraint.operator == "==":
-                return normalized_value in extras
-            assert self._constraint.operator == "!="
-            return normalized_value not in extras
+            extra_constraint = self._constraint
+            if isinstance(extra_constraint, Constraint):
+                normalized_value = canonicalize_name(extra_constraint.value)
+                if extra_constraint.operator == "==":
+                    return normalized_value in extras
+                assert extra_constraint.operator == "!="
+                return normalized_value not in extras
+
+            # "extra in 'a b c'" and "extra not in 'a b c'" are parsed into a
+            # union resp. a multi constraint of extra names. The marker holds
+            # if any resp. all of the active extras match. The names in the
+            # constraint are normalized like the active extras.
+            assert isinstance(extra_constraint, UnionConstraint | MultiConstraint)
+            names = {
+                canonicalize_name(c.value)
+                for c in extra_constraint.constraints
+                if isinstance(c, Constraint)
+            }
+            if isinstance(extra_constraint, UnionConstraint):
+                return not names.isdisjoint(extras)
+
+            return names.isdisjoint(extras)
 
         # The type of constraint returned by the parser matches our constraint: either
         # both are BaseConstraint or both are VersionConstraint. But it's hard for mypy
