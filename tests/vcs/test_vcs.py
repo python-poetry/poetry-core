@@ -597,7 +597,7 @@ def test_get_ignored_files_special_characters(
     repo_path.mkdir()
     assert subprocess.check_call([executable(), "init"], cwd=repo_path) == 0
     (repo_path / ".gitignore").write_text("*.csv", encoding="utf-8")
-    ignored_files = {"données.csv", "with space.csv", "日本.csv"}
+    ignored_files = {" leading space.csv", "données.csv", "日本.csv"}
     for file in ignored_files:
         (repo_path / file).touch()
 

@@ -290,6 +290,7 @@ class Git:
             )
 
         # Keep stderr separate so that warnings do not end up in the output.
+        # Leading whitespace is kept because it can be part of a path.
         return os.fsdecode(
             subprocess.check_output([executable(), *list(args)], stderr=subprocess.PIPE)
-        ).strip()
+        ).rstrip()
