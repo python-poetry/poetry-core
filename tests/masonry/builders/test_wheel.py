@@ -396,6 +396,20 @@ def test_wheel_includes_licenses_in_correct_paths(
     assert licenses_content == {f"{licenses_path}/{p}" for p in expected}
 
 
+@pytest.mark.parametrize("editable", [False, True])
+def test_reused_wheel_builder_starts_a_fresh_record(
+    tmp_path: Path, editable: bool
+) -> None:
+    builder = WheelBuilder(
+        Factory().create_poetry(fixtures_dir / "module1"), editable=editable
+    )
+    with zipfile.ZipFile(builder.build(tmp_path)) as wheel:
+        record = wheel.read(f"{builder.dist_info}/RECORD")
+
+    with zipfile.ZipFile(builder.build(tmp_path)) as wheel:
+        assert wheel.read(f"{builder.dist_info}/RECORD") == record
+
+
 def test_wheel_with_file_with_comma() -> None:
     root = fixtures_dir / "comma_file"
     WheelBuilder.make(Factory().create_poetry(root))
