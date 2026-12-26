@@ -104,6 +104,14 @@ def test_directory_dependency_pep_508_local_absolute() -> None:
     _test_directory_dependency_pep_508("demo", path, requirement, expected)
 
 
+def test_directory_dependency_pep_508_escaped_paths(tmp_path: Path) -> None:
+    for name in ("demo package", "demo #5", "demo%20package"):
+        path = tmp_path / name
+        path.mkdir()
+        (path / "pyproject.toml").touch()
+        _test_directory_dependency_pep_508("demo", path, f"demo @ {path.as_uri()}")
+
+
 def test_directory_dependency_pep_508_localhost() -> None:
     path = (
         Path(__file__).parent.parent
