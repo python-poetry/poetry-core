@@ -10,7 +10,6 @@ import warnings
 from contextlib import suppress
 from pathlib import Path
 from typing import TYPE_CHECKING
-from urllib.parse import unquote
 from urllib.parse import urlsplit
 from urllib.request import url2pathname
 
@@ -98,7 +97,7 @@ def url_to_path(url: str) -> Path:
             f"non-local file URIs are not supported on this platform: {url}"
         )
 
-    return Path(url2pathname(netloc + unquote(path)))
+    return Path(url2pathname(netloc + path))
 
 
 def is_url(name: str) -> bool:
