@@ -380,9 +380,10 @@ def get_python_constraint_from_marker(
 def normalize_python_version_markers(  # NOSONAR
     disjunction: list[list[tuple[str, str]]],
 ) -> str:
-    ors = []
+    ors: list[str] = []
     for or_ in disjunction:
         ands = []
+        alternatives: list[str] = []
         for op, version in or_:
             # Expand python version
             if op == "==" and "*" not in version and version.count(".") < 2:
@@ -438,14 +439,25 @@ def normalize_python_version_markers(  # NOSONAR
 
                     versions.append(op_ + ".".join(split))
 
-                if versions:
-                    glue = " || " if op == "in" else ", "
-                    ands.append(glue.join(versions))
+                if op == "not in":
+                    ands.append(", ".join(versions))
+                elif alternatives:
+                    # Only keep what is in both lists.
+                    common = parse_marker_version_constraint(
+                        " || ".join(alternatives)
+                    ).intersect(parse_marker_version_constraint(" || ".join(versions)))
+                    alternatives = str(common).split(" || ")
+                else:
+                    alternatives = versions
 
                 continue
 
             ands.append(f"{op}{version}")
 
-        ors.append(" ".join(ands))
+        # "in" stands for several alternatives. Combine each of them with the other
+        # constraints: we cannot write "(a || b) c", and "a || b c" means "a || (b c)".
+        ors.extend(
+            " ".join([*ands, version]).strip() for version in alternatives or [""]
+        )
 
     return " || ".join(ors)
