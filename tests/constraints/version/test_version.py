@@ -68,6 +68,14 @@ def test_parse_valid(text: str, version: Version, normalized: str) -> None:
     assert parsed.text == normalized
 
 
+@pytest.mark.parametrize("patch", [0, 2])
+def test_from_parts_with_patch_and_no_minor(patch: int) -> None:
+    version = Version.from_parts(1, patch=patch)
+
+    assert str(version) == f"1.0.{patch}"
+    assert Version.parse(str(version)) == version
+
+
 @pytest.mark.parametrize("value", [None, "example"])
 def test_parse_invalid(value: str | None) -> None:
     with pytest.raises(InvalidVersionError):
