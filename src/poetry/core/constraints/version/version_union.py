@@ -124,7 +124,25 @@ class VersionUnion(VersionConstraint):
         if self.excludes_single_version:
             return not self._excluded_single_version.allows(version)
 
-        return any(constraint.allows(version) for constraint in self._ranges)
+        if any(constraint.allows(version) for constraint in self._ranges):
+            return True
+
+        # A union built from an exclusion is split at the excluded version, and
+        # the range above that split has an exclusive lower bound. PEP 440 does
+        # not let such a bound match post-releases of the version, while "!="
+        # does allow them. They are the only versions that can fall into such a
+        # seam without being allowed by either range.
+        if not version.is_postrelease():
+            return False
+
+        base = version.without_postrelease().without_devrelease()
+        return any(
+            lower.max == base
+            and not lower.include_max
+            and upper.min == base
+            and not upper.include_min
+            for lower, upper in pairwise(self._ranges)
+        )
 
     def allows_all(self, other: VersionConstraint) -> bool:
         our_ranges = iter(self._ranges)

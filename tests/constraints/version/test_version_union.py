@@ -177,3 +177,22 @@ def test_difference_keeps_remaining_ranges_after_split() -> None:
     union = parse_constraint(">=1,<4 || >=5")
 
     assert union.difference(Version.parse("2")) == parse_constraint(">=1,!=2,<4 || >=5")
+
+
+@pytest.mark.parametrize(
+    ("constraint", "version", "expected"),
+    [
+        # "!=" must not inherit exclusive ordered comparison rules, also when
+        # the exclusion is combined with another bound
+        ("!=1.0,!=1.2", "1.0.post1", True),
+        ("!=1.0,!=1.2", "1.0.post2", True),
+        ("!=1.0,<=1.2.3", "1.0.post1", True),
+        (">=1.2,!=2.0", "2.0.post1", True),
+        ("!=1.0,!=1.2", "1.0", False),
+        ("!=1.0,!=1.2", "1.2", False),
+    ],
+)
+def test_allows_post_release_of_excluded_version(
+    constraint: str, version: str, expected: bool
+) -> None:
+    assert parse_constraint(constraint).allows(Version.parse(version)) is expected
