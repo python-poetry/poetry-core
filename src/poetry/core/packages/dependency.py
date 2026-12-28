@@ -16,9 +16,8 @@ from poetry.core.constraints.version import parse_constraint
 from poetry.core.constraints.version import parse_marker_version_constraint
 from poetry.core.packages.dependency_group import MAIN_GROUP
 from poetry.core.packages.specification import PackageSpecification
-from poetry.core.packages.utils.utils import contains_group_without_marker
 from poetry.core.packages.utils.utils import create_nested_marker
-from poetry.core.packages.utils.utils import normalize_python_version_markers
+from poetry.core.packages.utils.utils import python_versions_from_markers
 from poetry.core.version.markers import parse_marker
 
 
@@ -138,7 +137,6 @@ class Dependency(PackageSpecification):
 
     @marker.setter
     def marker(self, marker: str | BaseMarker) -> None:
-        from poetry.core.constraints.version import parse_marker_version_constraint
         from poetry.core.packages.utils.utils import convert_markers
         from poetry.core.version.markers import BaseMarker
         from poetry.core.version.markers import parse_marker
@@ -171,14 +169,9 @@ class Dependency(PackageSpecification):
             ]
 
         # Recalculate python versions.
-        self._python_versions = "*"
-        if not contains_group_without_marker(markers, "python_version"):
-            python_version_markers = markers["python_version"]
-            self._python_versions = normalize_python_version_markers(
-                python_version_markers
-            )
-
-        self._python_constraint = parse_marker_version_constraint(self._python_versions)
+        self._python_versions, self._python_constraint = python_versions_from_markers(
+            markers
+        )
 
     @property
     def transitive_marker(self) -> BaseMarker:
