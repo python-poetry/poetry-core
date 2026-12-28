@@ -312,7 +312,8 @@ class SingleMarkerLike(BaseMarker, ABC, Generic[SingleMarkerConstraint]):
                 assert self._constraint.operator == "!="
                 return normalized_value not in extras
             return any(
-                self._constraint.allows(ExtraConstraint(extra)) for extra in extras
+                self._constraint.allows(ExtraConstraint(extra))  # type: ignore[arg-type]
+                for extra in extras
             )
 
         # The type of constraint returned by the parser matches our constraint: either
