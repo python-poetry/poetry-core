@@ -270,6 +270,7 @@ class Git:
             folder = self._work_dir
 
         if folder:
+            folder = folder.resolve()  # git interprets paths relative to cwd
             args += [
                 "--git-dir",
                 (folder / ".git").as_posix(),

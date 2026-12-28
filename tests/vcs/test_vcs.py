@@ -586,3 +586,17 @@ def test_get_ignored_files_empty_repo(tmp_path: Path) -> None:
     git = Git()
     result = git.get_ignored_files(folder=repo_path)
     assert result == []
+
+
+def test_get_ignored_files_relative_folder_with_cwd(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    project = tmp_path / "repo" / "project"
+    project.mkdir(parents=True)
+    subprocess.check_call([executable(), "init"], cwd=tmp_path / "repo")
+    (tmp_path / "repo" / ".gitignore").write_text("*.secret\n", encoding="utf-8")
+    (project / "file.secret").touch()
+
+    monkeypatch.chdir(tmp_path)
+
+    assert Git(Path("repo")).get_ignored_files(cwd=project) == ["file.secret"]
