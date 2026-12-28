@@ -14,6 +14,7 @@ from urllib.parse import unquote
 from urllib.parse import urlsplit
 from urllib.request import url2pathname
 
+from poetry.core.constraints.version import EmptyConstraint
 from poetry.core.constraints.version import Version
 from poetry.core.constraints.version import VersionRange
 from poetry.core.constraints.version import parse_marker_version_constraint
@@ -354,9 +355,6 @@ def create_nested_marker(
 def get_python_constraint_from_marker(
     marker: BaseMarker,
 ) -> VersionConstraint:
-    from poetry.core.constraints.version import EmptyConstraint
-    from poetry.core.constraints.version import VersionRange
-
     python_marker = marker.only("python_version", "python_full_version")
     if python_marker.is_any():
         return VersionRange()
@@ -364,25 +362,33 @@ def get_python_constraint_from_marker(
     if python_marker.is_empty():
         return EmptyConstraint()
 
-    markers = convert_markers(marker)
-    if contains_group_without_marker(markers, "python_version"):
-        # groups are in disjunctive normal form (DNF),
-        # an empty group means that python_version does not appear in this group,
-        # which means that python_version is arbitrary for this group
-        return VersionRange()
-
-    python_version_markers = markers["python_version"]
-    normalized = normalize_python_version_markers(python_version_markers)
-    constraint = parse_marker_version_constraint(normalized)
+    _, constraint = python_versions_from_markers(convert_markers(marker))
     return constraint
+
+
+def python_versions_from_markers(
+    markers: ConvertedMarkers,
+) -> tuple[str, VersionConstraint]:
+    """Return the normalized Python requirement and its version constraint."""
+    # An alternative with no Python marker allows every Python version.
+    if contains_group_without_marker(markers, "python_version"):
+        return "*", VersionRange()
+
+    normalized = normalize_python_version_markers(markers["python_version"])
+    if not normalized:
+        # An empty constraint has no parseable string representation.
+        empty = EmptyConstraint()
+        return str(empty), empty
+    return normalized, parse_marker_version_constraint(normalized)
 
 
 def normalize_python_version_markers(  # NOSONAR
     disjunction: list[list[tuple[str, str]]],
 ) -> str:
-    ors = []
+    ors: list[str] = []
     for or_ in disjunction:
         ands = []
+        alternatives: list[str] | None = None
         for op, version in or_:
             # Expand python version
             if op == "==" and "*" not in version and version.count(".") < 2:
@@ -438,14 +444,28 @@ def normalize_python_version_markers(  # NOSONAR
 
                     versions.append(op_ + ".".join(split))
 
-                if versions:
-                    glue = " || " if op == "in" else ", "
-                    ands.append(glue.join(versions))
+                if op == "not in":
+                    ands.append(", ".join(versions))
+                elif alternatives is not None:
+                    # Only keep what is in both lists.
+                    common = parse_marker_version_constraint(
+                        " || ".join(alternatives)
+                    ).intersect(parse_marker_version_constraint(" || ".join(versions)))
+                    alternatives = [str(part) for part in common.flatten()]
+                    if not alternatives:
+                        break
+                else:
+                    alternatives = versions
 
                 continue
 
             ands.append(f"{op}{version}")
 
-        ors.append(" ".join(ands))
+        # "in" stands for several alternatives. Combine each of them with the other
+        # constraints: we cannot write "(a || b) c", and "a || b c" means "a || (b c)".
+        if alternatives is None:
+            ors.append(" ".join(ands))
+        else:
+            ors.extend(" ".join([*ands, version]) for version in alternatives)
 
     return " || ".join(ors)

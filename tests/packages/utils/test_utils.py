@@ -7,6 +7,7 @@ import pytest
 from poetry.core.constraints.generic import parse_constraint as parse_generic_constraint
 from poetry.core.constraints.version import parse_constraint as parse_version_constraint
 from poetry.core.constraints.version import parse_marker_version_constraint
+from poetry.core.packages.dependency import Dependency
 from poetry.core.packages.utils.utils import convert_markers
 from poetry.core.packages.utils.utils import create_nested_marker
 from poetry.core.packages.utils.utils import get_python_constraint_from_marker
@@ -199,6 +200,14 @@ def test_create_nested_marker_version_constraint(
         ('python_version in "2.7, 3.6.2"', ">=2.7.0,<2.8.0 || 3.6.2"),
         ('python_version not in "2.7, 3.6"', "<2.7.0 || >=2.8.0,<3.6.0 || >=3.7.0"),
         ('python_version not in "2.7, 3.6.2"', "<2.7.0 || >=2.8.0,<3.6.2 || >3.6.2"),
+        (
+            'python_version in "3.6, 3.7" and python_full_version >= "3.6.1"',
+            ">=3.6.1,<3.8",
+        ),
+        (
+            'python_version in "3.6, 3.7, 3.8" and python_version in "3.7, 3.8, 3.9"',
+            ">=3.7,<3.9",
+        ),
         # and
         ('python_version >= "3.6" and python_full_version < "4.0"', ">=3.6, <4.0"),
         (
@@ -246,6 +255,29 @@ def test_get_python_constraint_from_marker(marker: str, constraint: str) -> None
     marker_parsed = parse_marker(marker)
     constraint_parsed = parse_marker_version_constraint(constraint)
     assert get_python_constraint_from_marker(marker_parsed) == constraint_parsed
+
+
+@pytest.mark.parametrize("with_alternative", [False, True])
+def test_python_version_in_lists_with_no_common_version(with_alternative: bool) -> None:
+    # Each pair of lists overlaps, but no version appears in all three.
+    expression = (
+        'python_version in "3.6, 3.7, 3.8, 3.9"'
+        ' and python_version in "3.6, 3.7, 3.10, 3.11"'
+        ' and python_version in "3.8, 3.9, 3.10, 3.11"'
+    )
+    if with_alternative:
+        expression += ' or python_version == "3.12"'
+
+    marker = parse_marker(expression)
+    constraint = get_python_constraint_from_marker(marker)
+    if with_alternative:
+        assert constraint == parse_marker_version_constraint("3.12.*")
+    else:
+        assert constraint.is_empty()
+
+    dependency = Dependency("demo", "*")
+    dependency.marker = marker
+    assert dependency.python_constraint == constraint
 
 
 @pytest.mark.parametrize(
