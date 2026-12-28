@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import subprocess
 import tomllib
 
 from email.parser import Parser
@@ -10,6 +11,7 @@ import pytest
 
 from poetry.core.factory import Factory
 from poetry.core.masonry.builders.builder import Builder
+from poetry.core.vcs.git import executable
 
 
 if TYPE_CHECKING:
@@ -35,6 +37,28 @@ def test_builder_find_excluded_files(mocker: MockerFixture) -> None:
     )
 
     assert builder.find_excluded_files() == {"my_package/sub_pkg1/extra_file.xml"}
+
+
+@pytest.mark.parametrize("cwd", [".", "project", "project/my_package"])
+def test_builder_find_excluded_files_does_not_depend_on_cwd(
+    tmp_path: Path, mocker: MockerFixture, monkeypatch: pytest.MonkeyPatch, cwd: str
+) -> None:
+    mocker.stopall()  # use git instead of the mocks from conftest.py
+    repo = tmp_path / "repo"
+    package = repo / "project" / "my_package"
+    package.mkdir(parents=True)
+    subprocess.check_call([executable(), "init"], cwd=repo)
+    (repo / ".gitignore").write_text("*.secret\n", encoding="utf-8")
+    (repo / "project" / "pyproject.toml").write_text(
+        '[project]\nname = "my-package"\nversion = "1.0"\n', encoding="utf-8"
+    )
+    (package / "__init__.py").touch()
+    (package / "file.secret").touch()
+
+    monkeypatch.chdir(repo / cwd)
+    builder = Builder(Factory().create_poetry(repo / "project"))
+
+    assert builder.find_excluded_files() == {"my_package/file.secret"}
 
 
 def test_builder_find_excluded_files_dirs(mocker: MockerFixture) -> None:
