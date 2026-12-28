@@ -212,6 +212,21 @@ def test_vcs_dependency_can_have_resolved_reference_specified() -> None:
     assert dependency.source_resolved_reference == "123456"
 
 
+def test_vcs_dependency_prefers_most_specific_reference() -> None:
+    source = "https://github.com/python-poetry/poetry.git"
+    dependency = VCSDependency(
+        "poetry", "git", source, branch="main", tag="1.0", rev="123456"
+    )
+
+    assert dependency.source_reference == "123456"
+    assert dependency.to_pep_508() == f"poetry @ git+{source}@123456"
+    assert dependency.pretty_constraint == "rev 123456"
+
+    dependency = VCSDependency("poetry", "git", source, branch="main", tag="1.0")
+
+    assert dependency.source_reference == "1.0"
+
+
 def test_vcs_dependencies_are_equal_if_resolved_references_match() -> None:
     dependency1 = VCSDependency(
         "poetry",

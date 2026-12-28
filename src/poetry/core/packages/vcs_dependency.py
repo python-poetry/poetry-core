@@ -46,7 +46,7 @@ class VCSDependency(Dependency):
             allows_prereleases=True,
             source_type=self._vcs.lower(),
             source_url=source,
-            source_reference=branch or tag or rev or "HEAD",
+            source_reference=rev or tag or branch or "HEAD",
             source_resolved_reference=resolved_rev,
             source_subdirectory=directory,
             extras=extras,
@@ -85,20 +85,20 @@ class VCSDependency(Dependency):
 
     @property
     def reference(self) -> str:
-        reference = self._branch or self._tag or self._rev or ""
+        reference = self._rev or self._tag or self._branch or ""
         return reference
 
     @property
     def pretty_constraint(self) -> str:
-        if self._branch:
-            what = "branch"
-            version = self._branch
+        if self._rev:
+            what = "rev"
+            version = self._rev
         elif self._tag:
             what = "tag"
             version = self._tag
-        elif self._rev:
-            what = "rev"
-            version = self._rev
+        elif self._branch:
+            what = "branch"
+            version = self._branch
         else:
             return ""
 
