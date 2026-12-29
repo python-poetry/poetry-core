@@ -1293,7 +1293,9 @@ def test_create_poetry_with_markers_and_extras() -> None:
 @pytest.mark.parametrize(
     "constraint, exp_python, exp_marker",
     [
-        ({"python": "3.7"}, "~3.7", 'python_version == "3.7"'),
+        ({"python": "3.7"}, "==3.7.0", 'python_full_version == "3.7.0"'),
+        ({"python": "==3.7"}, "==3.7.0", 'python_full_version == "3.7.0"'),
+        ({"python": "3.7.*"}, "~3.7", 'python_version == "3.7"'),
         ({"platform": "linux"}, "*", 'sys_platform == "linux"'),
         ({"markers": 'python_version == "3.7"'}, "~3.7", 'python_version == "3.7"'),
         (
@@ -1303,8 +1305,8 @@ def test_create_poetry_with_markers_and_extras() -> None:
         ),
         (
             {"python": "3.7", "markers": 'platform_machine == "x86_64"'},
-            "~3.7",
-            'platform_machine == "x86_64" and python_version == "3.7"',
+            "==3.7.0",
+            'platform_machine == "x86_64" and python_full_version == "3.7.0"',
         ),
         (
             {"platform": "linux", "markers": 'platform_machine == "x86_64"'},
@@ -1317,9 +1319,9 @@ def test_create_poetry_with_markers_and_extras() -> None:
                 "platform": "linux",
                 "markers": 'platform_machine == "x86_64"',
             },
-            "~3.7",
+            "==3.7.0",
             (
-                'platform_machine == "x86_64" and python_version == "3.7" and'
+                'platform_machine == "x86_64" and python_full_version == "3.7.0" and'
                 ' sys_platform == "linux"'
             ),
         ),

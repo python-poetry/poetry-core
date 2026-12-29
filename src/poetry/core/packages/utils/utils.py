@@ -17,6 +17,7 @@ from poetry.core.constraints.version import EmptyConstraint
 from poetry.core.constraints.version import Version
 from poetry.core.constraints.version import VersionRange
 from poetry.core.constraints.version import parse_marker_version_constraint
+from poetry.core.version.markers import PYTHON_VERSION_MARKERS
 from poetry.core.version.markers import SingleMarker
 from poetry.core.version.markers import SingleMarkerLike
 from poetry.core.version.markers import dnf
@@ -240,6 +241,14 @@ def contains_group_without_marker(markers: ConvertedMarkers, marker_name: str) -
     return marker_name not in markers or [] in markers[marker_name]
 
 
+def _full_python_version(version: Version) -> Version:
+    if version.precision >= 3:
+        return version
+
+    release = dataclasses.replace(version.release, minor=version.minor or 0, patch=0)
+    return dataclasses.replace(version, release=release)
+
+
 def create_nested_marker(
     name: str,
     constraint: BaseConstraint | VersionConstraint,
@@ -274,8 +283,9 @@ def create_nested_marker(
         parts = [f"({part})" for part in parts]
         marker = glue.join(parts)
     elif isinstance(constraint, Version):
-        if name == "python_version" and constraint.precision >= 3:
-            name = "python_full_version"
+        # python_version == "3.9" matches all of 3.9, not just 3.9.0.
+        if name in PYTHON_VERSION_MARKERS:
+            return f'python_full_version == "{_full_python_version(constraint)}"'
 
         marker = f'{name} == "{constraint.text}"'
     else:
@@ -307,15 +317,7 @@ def create_nested_marker(
                 and not constraint.include_min
                 and version.precision < 3
             ):
-                release = version.release
-                release = dataclasses.replace(
-                    release,
-                    major=release.major or 0,
-                    minor=release.minor or 0,
-                    patch=release.patch or 0,
-                )
-                version = dataclasses.replace(version, release=release)
-                part = f'python_full_version > "{version}"'
+                part = f'python_full_version > "{_full_python_version(version)}"'
             else:
                 part = f'{min_name} {op} "{version.stable}"'
 
@@ -332,15 +334,7 @@ def create_nested_marker(
                 and constraint.include_max
                 and version.precision < 3
             ):
-                release = version.release
-                release = dataclasses.replace(
-                    release,
-                    major=release.major or 0,
-                    minor=release.minor or 0,
-                    patch=release.patch or 0,
-                )
-                version = dataclasses.replace(version, release=release)
-                part = f'python_full_version <= "{version}"'
+                part = f'python_full_version <= "{_full_python_version(version)}"'
             else:
                 part = f'{max_name} {op} "{version.stable}"'
 
