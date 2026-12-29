@@ -2941,6 +2941,40 @@ def test_complex_union_is_deterministic() -> None:
     )
 
 
+@pytest.mark.parametrize("reverse", [False, True])
+def test_union_absorbs_marker_with_different_order(reverse: bool) -> None:
+    """(A and (B or C)) or B or C -> B or C, independent of the order of B and C"""
+    m = parse_marker(
+        'platform_machine != "arm64"'
+        ' and (sys_platform == "linux" or sys_platform == "win32")'
+    )
+    others = ['sys_platform == "linux"', 'sys_platform == "win32"']
+    if reverse:
+        others.reverse()
+
+    for other in others:
+        m = m.union(parse_marker(other))
+
+    assert str(m) in {" or ".join(others), " or ".join(reversed(others))}
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_intersection_absorbs_marker_with_different_order(reverse: bool) -> None:
+    """(A or (B and C)) and B and C -> B and C, independent of the order of B and C"""
+    m = parse_marker(
+        'platform_machine == "arm64"'
+        ' or sys_platform != "linux" and sys_platform != "win32"'
+    )
+    others = ['sys_platform != "linux"', 'sys_platform != "win32"']
+    if reverse:
+        others.reverse()
+
+    for other in others:
+        m = m.intersect(parse_marker(other))
+
+    assert str(m) in {" and ".join(others), " and ".join(reversed(others))}
+
+
 def test_union_avoids_combinatorial_explosion() -> None:
     """
     combinatorial explosion without AtomicMultiMarker and AtomicMarkerUnion
