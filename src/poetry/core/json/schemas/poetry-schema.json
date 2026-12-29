@@ -20,7 +20,7 @@
     "description": {
       "type": "string",
       "description": "Short package description (legacy).",
-      "pattern": "\\A[^\\n]*\\Z"
+      "pattern": "\\A[^\\r\\n]*\\Z"
     },
     "keywords": {
       "type": "array",

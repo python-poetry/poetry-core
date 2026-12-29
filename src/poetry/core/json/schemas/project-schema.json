@@ -23,7 +23,8 @@
     },
     "description": {
       "title": "Project summary description",
-      "type": "string"
+      "type": "string",
+      "pattern": "\\A[^\\r\\n]*\\Z"
     },
     "readme": {
       "title": "Project full description",
