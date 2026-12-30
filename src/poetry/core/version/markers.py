@@ -30,6 +30,7 @@ from poetry.core.version.parser import Parser
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+    from collections.abc import Collection
     from collections.abc import Iterable
     from collections.abc import Iterator
     from collections.abc import Mapping
@@ -636,6 +637,29 @@ class AtomicMarkerUnion(SingleMarkerLike[UnionConstraint]):
         )
 
 
+def _contains_marker(markers: Collection[BaseMarker], marker: BaseMarker) -> bool:
+    """
+    Check if the marker is one of the markers, ignoring the order inside atomic markers,
+    e.g. 'os_name == "a" or os_name == "b"' and 'os_name == "b" or os_name == "a"'.
+
+    Such markers are not equal on purpose. Otherwise, the order in the result
+    of cached functions would depend on which marker has been processed first.
+    """
+    if marker in markers:
+        return True
+
+    if not isinstance(marker, (AtomicMultiMarker, AtomicMarkerUnion)):
+        return False
+
+    constraints = set(marker.constraint.constraints)
+    return any(
+        isinstance(m, type(marker))
+        and m.name == marker.name
+        and set(m.constraint.constraints) == constraints
+        for m in markers
+    )
+
+
 def _flatten_markers(
     markers: Iterable[BaseMarker],
     flatten_class: type[MarkerUnion | MultiMarker],
@@ -749,7 +773,7 @@ class MultiMarker(BaseMarker):
         """
         from poetry.core.packages.utils.utils import get_python_constraint_from_marker
 
-        if other in self._markers:
+        if _contains_marker(self._markers, other):
             return other
 
         if isinstance(other, SingleMarker) and other.name in PYTHON_VERSION_MARKERS:
@@ -959,7 +983,7 @@ class MarkerUnion(BaseMarker):
         """
         from poetry.core.packages.utils.utils import get_python_constraint_from_marker
 
-        if other in self._markers:
+        if _contains_marker(self._markers, other):
             return other
 
         if isinstance(other, SingleMarker) and other.name in PYTHON_VERSION_MARKERS:
