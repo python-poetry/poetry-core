@@ -75,20 +75,22 @@ def test_git_dependencies(base_object: dict[str, Any], git: str) -> None:
     assert len(validate_object(base_object, "poetry-schema")) == 0
 
 
+@pytest.mark.parametrize("schema", ["poetry-schema", "project-schema"])
 @pytest.mark.parametrize(
     "bad_description",
-    ["Some multi-\nline string", "Some multiline string\n", "\nSome multi-line string"],
+    [
+        "Some multi-\nline string",
+        "Some multiline string\n",
+        "\nSome multi-line string",
+        "Some multi-\rline string",
+    ],
 )
-def test_multiline_description(
-    base_object: dict[str, Any], bad_description: str
-) -> None:
-    base_object["description"] = bad_description
-
-    errors = validate_object(base_object, "poetry-schema")
+def test_multiline_description(schema: str, bad_description: str) -> None:
+    errors = validate_object({"name": "myapp", "description": bad_description}, schema)
 
     assert len(errors) == 1
 
-    regex = r"\A[^\n]*\Z"
+    regex = r"^[^\r\n]*$"
     assert errors[0] == f"data.description must match pattern {regex}"
 
 
