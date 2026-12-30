@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 import pytest
 
 from poetry.core.constraints.generic import AnyConstraint
@@ -8,6 +10,10 @@ from poetry.core.constraints.generic import Constraint
 from poetry.core.constraints.generic import EmptyConstraint
 from poetry.core.constraints.generic import MultiConstraint
 from poetry.core.constraints.generic import UnionConstraint
+
+
+if TYPE_CHECKING:
+    from pytest_mock import MockerFixture
 
 
 def test_allows() -> None:
@@ -98,3 +104,16 @@ def test_allows_any_and_allows_all(
     c = UnionConstraint(Constraint("win32"), Constraint("linux"))
     assert c.allows_any(constraint) == expected_any
     assert c.allows_all(constraint) == expected_all
+
+
+def test_union_does_not_compare_each_pair_of_values(
+    mocker: MockerFixture,
+) -> None:
+    constraint = UnionConstraint(*(Constraint(f"p{i}") for i in range(200)))
+    spy = mocker.spy(Constraint, "__eq__")
+
+    result = constraint.union(Constraint("other"))
+
+    assert isinstance(result, UnionConstraint)
+    assert len(result.constraints) == 201
+    assert spy.call_count < 1000
