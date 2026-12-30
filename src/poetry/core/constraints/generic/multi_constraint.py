@@ -74,8 +74,14 @@ class MultiConstraint(BaseConstraint):
         if other in self._constraints:
             return self
 
-        if other.value in (c.value for c in self._constraints):
-            # same value but different operator, e.g. '== "linux"' and '!= "linux"'
+        # Performance: `any(c.intersect(other).is_empty() for c in self._constraints)`
+        # would be sufficient, but is much slower for common markers.
+        # "==" and "!=" constraints can only contradict their inverse,
+        # so that the intersection is only required for "in" and "not in".
+        if other.invert() in self._constraints or any(
+            c.operator in {"in", "not in"} and c.intersect(other).is_empty()
+            for c in self._constraints
+        ):
             return EmptyConstraint()
 
         if other.operator == "==" and "==" not in self.OPERATORS:
@@ -100,13 +106,18 @@ class MultiConstraint(BaseConstraint):
         if other in self._constraints:
             return other
 
-        if other.value not in (c.value for c in self._constraints):
-            if other.operator == "!=":
-                return AnyConstraint()
+        if any(c.operator != "!=" for c in self._constraints):
+            from poetry.core.constraints.generic import UnionConstraint
 
-            return self
+            return UnionConstraint(self, other)
 
-        constraints = [c for c in self._constraints if c.value != other.value]
+        # Only the excluded values that "other" does not allow stay excluded.
+        # "other.allows" models "in" and "not in" as substring tests.
+        constraints = [
+            c for c in self._constraints if not other.allows(Constraint(c.value))
+        ]
+        if not constraints:
+            return AnyConstraint()
 
         if len(constraints) == 1:
             return constraints[0]

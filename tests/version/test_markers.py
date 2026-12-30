@@ -370,6 +370,17 @@ def test_single_marker_intersect_with_multi_compacts_constraint() -> None:
     )
 
 
+def test_single_marker_intersect_with_atomic_multi_marker_with_same_value() -> None:
+    m = parse_marker('"arm" not in platform_machine')
+
+    intersection = m.intersect(
+        parse_marker('platform_machine != "aarch64" and platform_machine != "arm"')
+    )
+    assert not intersection.is_empty()
+    assert intersection.validate({"platform_machine": "x86_64"})
+    assert not intersection.validate({"platform_machine": "armv7l"})
+
+
 def test_single_marker_intersect_with_union_leads_to_single_marker() -> None:
     m = parse_marker('python_version >= "3.6"')
 
@@ -2148,6 +2159,19 @@ def test_invert(marker: str, inverse: str) -> None:
     assert parse_marker(inverse) == m.invert()
 
 
+@pytest.mark.parametrize(("operator", "expected"), [("in", True), ("not in", False)])
+def test_single_marker_swapped_name_value_is_not_normalised(
+    operator: str, expected: bool
+) -> None:
+    m1 = parse_marker(f'sys_platform {operator} "darwin linux"')
+    m2 = parse_marker(f'"darwin linux" {operator} sys_platform')
+
+    assert m1 != m2
+    assert str(m2) == f'"darwin linux" {operator} sys_platform'
+    assert m1.validate({"sys_platform": "linux"}) is expected
+    assert m2.validate({"sys_platform": "linux"}) is not expected
+
+
 @pytest.mark.parametrize(
     ("marker", "expected"),
     [
@@ -2917,6 +2941,40 @@ def test_complex_union_is_deterministic() -> None:
     )
 
 
+@pytest.mark.parametrize("reverse", [False, True])
+def test_union_absorbs_marker_with_different_order(reverse: bool) -> None:
+    """(A and (B or C)) or B or C -> B or C, independent of the order of B and C"""
+    m = parse_marker(
+        'platform_machine != "arm64"'
+        ' and (sys_platform == "linux" or sys_platform == "win32")'
+    )
+    others = ['sys_platform == "linux"', 'sys_platform == "win32"']
+    if reverse:
+        others.reverse()
+
+    for other in others:
+        m = m.union(parse_marker(other))
+
+    assert str(m) in {" or ".join(others), " or ".join(reversed(others))}
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_intersection_absorbs_marker_with_different_order(reverse: bool) -> None:
+    """(A or (B and C)) and B and C -> B and C, independent of the order of B and C"""
+    m = parse_marker(
+        'platform_machine == "arm64"'
+        ' or sys_platform != "linux" and sys_platform != "win32"'
+    )
+    others = ['sys_platform != "linux"', 'sys_platform != "win32"']
+    if reverse:
+        others.reverse()
+
+    for other in others:
+        m = m.intersect(parse_marker(other))
+
+    assert str(m) in {" and ".join(others), " and ".join(reversed(others))}
+
+
 def test_union_avoids_combinatorial_explosion() -> None:
     """
     combinatorial explosion without AtomicMultiMarker and AtomicMarkerUnion
@@ -3181,3 +3239,51 @@ def test_merging_python_version_and_python_full_version(
 
     union = parse_marker(m).union(parse_marker(m2))
     assert str(union) == expected_union
+
+
+@pytest.mark.parametrize("platform", ["win32", "darwin", "linux", "cygwin", "freebsd"])
+def test_union_in_marker_with_not_in_marker(platform: str) -> None:
+    # "darwin" contains "win", so `"win" in sys_platform` is true on macOS.
+    m1 = parse_marker('"win" in sys_platform')
+    m2 = parse_marker('sys_platform not in "darwin linux"')
+    env = {"sys_platform": platform}
+
+    assert m1.union(m2).validate(env) == (m1.validate(env) or m2.validate(env))
+
+
+@pytest.mark.parametrize(
+    ("m1", "m2", "expected"),
+    [
+        (
+            '"win" in sys_platform',
+            'sys_platform not in "darwin linux"',
+            'sys_platform != "linux"',
+        ),
+        (
+            '"bsd" not in sys_platform',
+            'sys_platform not in "darwin linux"',
+            "",
+        ),
+        (
+            '"win" in sys_platform',
+            'sys_platform not in "darwin win"',
+            "",
+        ),
+        (
+            '"zzz" in sys_platform',
+            'sys_platform not in "darwin linux"',
+            'sys_platform not in "darwin linux"',
+        ),
+    ],
+)
+def test_union_multi_constraint_with_in_and_not_in_marker(
+    m1: str, m2: str, expected: str
+) -> None:
+    union = parse_marker(m1).union(parse_marker(m2))
+
+    assert str(union) == expected
+    for platform in ["win32", "darwin", "linux", "cygwin", "freebsd"]:
+        env = {"sys_platform": platform}
+        assert union.validate(env) == (
+            parse_marker(m1).validate(env) or parse_marker(m2).validate(env)
+        )
