@@ -126,6 +126,8 @@ def test_to_pep_508_with_excluded_versions(exclusion: str, expected: str) -> Non
         ("<3.5.4", 'python_full_version < "3.5.4"'),
         (">=3.5.4", 'python_full_version >= "3.5.4"'),
         ("== 3.5.4", 'python_full_version == "3.5.4"'),
+        ("==3.9", 'python_full_version == "3.9.0"'),
+        ("==3.9.*", 'python_version == "3.9"'),
         (">=3,<4", 'python_version >= "3" and python_version < "4"'),
         ("==3.*", 'python_version >= "3" and python_version < "4"'),
         (

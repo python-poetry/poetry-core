@@ -1294,6 +1294,14 @@ def test_create_poetry_with_markers_and_extras() -> None:
     "constraint, exp_python, exp_marker",
     [
         ({"python": "3.7"}, "~3.7", 'python_version == "3.7"'),
+        ({"python": "==3.7"}, "~3.7", 'python_version == "3.7"'),
+        ({"python": "3.7.*"}, "~3.7", 'python_version == "3.7"'),
+        ({"python": "3.7.0"}, "==3.7.0", 'python_full_version == "3.7.0"'),
+        (
+            {"python": "3.7 || >=3.9"},
+            "~3.7 || >=3.9",
+            'python_version == "3.7" or python_version >= "3.9"',
+        ),
         ({"platform": "linux"}, "*", 'sys_platform == "linux"'),
         ({"markers": 'python_version == "3.7"'}, "~3.7", 'python_version == "3.7"'),
         (
