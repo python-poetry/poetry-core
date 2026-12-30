@@ -30,6 +30,7 @@ from poetry.core.version.parser import Parser
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+    from collections.abc import Collection
     from collections.abc import Iterable
     from collections.abc import Iterator
     from collections.abc import Mapping
@@ -636,7 +637,7 @@ class AtomicMarkerUnion(SingleMarkerLike[UnionConstraint]):
         )
 
 
-def _contains_marker(markers: Iterable[BaseMarker], marker: BaseMarker) -> bool:
+def _contains_marker(markers: Collection[BaseMarker], marker: BaseMarker) -> bool:
     """
     Check if the marker is one of the markers, ignoring the order inside atomic markers,
     e.g. 'os_name == "a" or os_name == "b"' and 'os_name == "b" or os_name == "a"'.
