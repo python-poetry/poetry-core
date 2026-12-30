@@ -74,8 +74,14 @@ class MultiConstraint(BaseConstraint):
         if other in self._constraints:
             return self
 
-        if any(c.intersect(other).is_empty() for c in self._constraints):
-            # e.g. '== "linux"' and '!= "linux"'
+        # Performance: `any(c.intersect(other).is_empty() for c in self._constraints)`
+        # would be sufficient, but is much slower for common markers.
+        # "==" and "!=" constraints can only contradict their inverse,
+        # so that the intersection is only required for "in" and "not in".
+        if other.invert() in self._constraints or any(
+            c.operator in {"in", "not in"} and c.intersect(other).is_empty()
+            for c in self._constraints
+        ):
             return EmptyConstraint()
 
         if other.operator == "==" and "==" not in self.OPERATORS:
