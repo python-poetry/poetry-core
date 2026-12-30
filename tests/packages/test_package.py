@@ -52,8 +52,51 @@ def test_package_authors() -> None:
     assert package.author_email == "sebastien@eustace.io"
 
     package.authors = ["John Doe", *package.authors]
+    # With multiple authors the pairing is kept in the email header and
+    # only the name-only author stays in the name header.
     assert package.author_name == "John Doe"
-    assert package.author_email is None
+    assert package.author_email == "Sébastien Eustace <sebastien@eustace.io>"
+
+
+def test_package_multiple_authors_and_maintainers() -> None:
+    package = Package("foo", "0.1.0")
+
+    package.authors = [
+        "Alice Example <alice@example.com>",
+        "Bob Example <bob@example.com>",
+        "Eve Example",
+    ]
+    assert package.author_name == "Eve Example"
+    assert package.author_email == (
+        "Alice Example <alice@example.com>, Bob Example <bob@example.com>"
+    )
+
+    package.maintainers = [
+        "Carol Example <carol@example.com>",
+        "Dave Example <dave@example.com>",
+    ]
+    assert package.maintainer_name is None
+    assert package.maintainer_email == (
+        "Carol Example <carol@example.com>, Dave Example <dave@example.com>"
+    )
+
+
+def test_package_email_only_authors_and_maintainers() -> None:
+    package = Package("foo", "0.1.0")
+
+    # Mixed list: name-only, name+email and email-only entries.
+    # The email-only address belongs in the email header, not the name one.
+    package.authors = [
+        "Eve Example",
+        "Alice Example <alice@example.com>",
+        "only@example.com",
+    ]
+    assert package.author_name == "Eve Example"
+    assert package.author_email == "Alice Example <alice@example.com>, only@example.com"
+
+    package.maintainers = ["maintainer-only@example.com"]
+    assert package.maintainer_name is None
+    assert package.maintainer_email == "maintainer-only@example.com"
 
 
 def test_package_authors_invalid() -> None:
