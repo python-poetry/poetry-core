@@ -252,6 +252,8 @@ def _full_python_version(version: Version) -> Version:
 def create_nested_marker(
     name: str,
     constraint: BaseConstraint | VersionConstraint,
+    *,
+    legacy_python: bool = False,
 ) -> str:
     from poetry.core.constraints.generic import Constraint
     from poetry.core.constraints.generic import MultiConstraint
@@ -278,12 +280,18 @@ def create_nested_marker(
     elif isinstance(constraint, Constraint):
         marker = f'{name} {constraint.operator} "{constraint.value}"'
     elif isinstance(constraint, VersionUnion):
-        parts = [create_nested_marker(name, c) for c in constraint.ranges]
+        parts = [
+            create_nested_marker(name, c, legacy_python=legacy_python)
+            for c in constraint.ranges
+        ]
         glue = " or "
         parts = [f"({part})" for part in parts]
         marker = glue.join(parts)
     elif isinstance(constraint, Version):
-        # python_version == "3.9" matches all of 3.9, not just 3.9.0.
+        # Poetry dependency tables historically treated "3.9" as the whole
+        # minor series, whereas an exact version constraint means 3.9.0.
+        if legacy_python and name == "python_version" and constraint.precision < 3:
+            return f'python_version == "{constraint.text}"'
         if name in PYTHON_VERSION_MARKERS:
             return f'python_full_version == "{_full_python_version(constraint)}"'
 

@@ -687,7 +687,9 @@ class Factory:
                 marker = marker.intersect(
                     parse_marker(
                         create_nested_marker(
-                            "python_version", parse_version_constraint(python_versions)
+                            "python_version",
+                            parse_version_constraint(python_versions),
+                            legacy_python=True,
                         )
                     )
                 )
