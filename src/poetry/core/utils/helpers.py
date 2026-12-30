@@ -53,7 +53,7 @@ def parse_requires(requires: str) -> list[str]:
 
 
 def readme_content_type(path: str | Path) -> str:
-    suffix = Path(path).suffix
+    suffix = Path(path).suffix.lower()
     if suffix == ".rst":
         return "text/x-rst"
     elif suffix in (".md", ".markdown"):

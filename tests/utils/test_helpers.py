@@ -111,10 +111,18 @@ def test_utils_helpers_combine_unicode() -> None:
     "readme, content_type",
     [
         ("README.rst", "text/x-rst"),
+        ("README.RST", "text/x-rst"),
         ("README.md", "text/markdown"),
+        ("README.MD", "text/markdown"),
+        ("README.Md", "text/markdown"),
+        ("README.markdown", "text/markdown"),
+        ("README.MARKDOWN", "text/markdown"),
         ("README", "text/plain"),
         (Path("README.rst"), "text/x-rst"),
+        (Path("README.RST"), "text/x-rst"),
         (Path("README.md"), "text/markdown"),
+        (Path("README.MD"), "text/markdown"),
+        (Path("README.MARKDOWN"), "text/markdown"),
         (Path("README"), "text/plain"),
     ],
 )
