@@ -541,9 +541,9 @@ for t in packaging_tags.sys_tags():
 
         for group_name in sorted(entry_points):
             fp.write(f"[{group_name}]\n")
-            fp.writelines(
-                ep.replace(" ", "") + "\n" for ep in sorted(entry_points[group_name])
-            )
+            for entry_point in sorted(entry_points[group_name]):
+                name, reference = entry_point.split(" = ", 1)
+                fp.write(f"{name}={reference.replace(' ', '')}\n")
 
             fp.write("\n")
 

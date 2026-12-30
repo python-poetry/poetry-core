@@ -61,6 +61,30 @@ def clear_samples_build() -> None:
             shared_lib.unlink()
 
 
+def test_entry_point_names_preserve_internal_spaces(tmp_path: Path) -> None:
+    (tmp_path / "pyproject.toml").write_text(
+        """\
+[project]
+name = "demo"
+version = "1.0"
+
+[project.entry-points."demo.plugins"]
+"CSV Output" = "demo:csv"
+CSVOutput = "demo:compact"
+""",
+        encoding="utf-8",
+    )
+    builder = WheelBuilder(Factory().create_poetry(tmp_path))
+    metadata = builder.prepare_metadata(tmp_path)
+
+    assert (metadata / "entry_points.txt").read_text(encoding="utf-8").splitlines() == [
+        "[demo.plugins]",
+        "CSV Output=demo:csv",
+        "CSVOutput=demo:compact",
+        "",
+    ]
+
+
 def test_wheel_module() -> None:
     module_path = fixtures_dir / "module1"
     WheelBuilder.make(Factory().create_poetry(module_path))
