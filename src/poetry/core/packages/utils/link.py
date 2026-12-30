@@ -241,7 +241,14 @@ class Link:
 
     @cached_property
     def is_sdist(self) -> bool:
-        return self.ext in {".tar.bz2", ".tar.gz", ".zip"}
+        return self.ext.lower() in {
+            ".tar",
+            ".tar.bz2",
+            ".tar.gz",
+            ".tar.xz",
+            ".tar.z",
+            ".zip",
+        }
 
     @cached_property
     def yanked(self) -> bool:

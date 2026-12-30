@@ -150,6 +150,10 @@ def test_package_link_egg_and_subdirectory_fragment(
         ("whl", "wheel"),
         ("egg", "egg"),
         ("tar.gz", "sdist"),
+        ("tar.bz2", "sdist"),
+        ("tar.xz", "sdist"),
+        ("tar.Z", "sdist"),
+        ("tar", "sdist"),
         ("zip", "sdist"),
         ("cp36-cp36m-manylinux1_x86_64.whl", "wheel"),
     ],
@@ -161,7 +165,14 @@ def test_package_link_is_checks(ext: str, check: str) -> None:
 
 @pytest.mark.parametrize(
     ("ext", "has_metadata"),
-    [("whl", True), ("egg", False), ("tar.gz", True), ("zip", True)],
+    [
+        ("whl", True),
+        ("egg", False),
+        ("tar.gz", True),
+        ("tar.xz", True),
+        ("tar", True),
+        ("zip", True),
+    ],
 )
 def test_package_link_pep658(
     ext: str, has_metadata: bool, metadata_checksum: str
