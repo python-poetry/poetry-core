@@ -90,7 +90,7 @@ def test_multiline_description(schema: str, bad_description: str) -> None:
 
     assert len(errors) == 1
 
-    regex = r"\A[^\r\n]*\Z"
+    regex = r"^[^\r\n]*$"
     assert errors[0] == f"data.description must match pattern {regex}"
 
 

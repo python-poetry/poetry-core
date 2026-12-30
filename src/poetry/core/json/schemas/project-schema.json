@@ -24,7 +24,7 @@
     "description": {
       "title": "Project summary description",
       "type": "string",
-      "pattern": "\\A[^\\r\\n]*\\Z"
+      "pattern": "^[^\\r\\n]*$"
     },
     "readme": {
       "title": "Project full description",
