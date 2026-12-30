@@ -239,3 +239,55 @@ def test_from_package_readme_issues(
         Metadata.from_package(package)
 
     assert str(e.value) == message
+
+
+def test_multiple_authors_and_maintainers(package: ProjectPackage) -> None:
+    package.authors = [
+        "Alice Example <alice@example.com>",
+        "Bob Example <bob@example.com>",
+        "Name Only",
+        "email-only@example.com",
+    ]
+    package.maintainers = ["Carol Example <carol@example.com>", "Dave Example"]
+    metadata = Metadata.from_package(package)
+    assert metadata.author == "Alice Example, Bob Example, Name Only"
+    assert metadata.author_email == (
+        "Alice Example <alice@example.com>, Bob Example <bob@example.com>, "
+        "email-only@example.com"
+    )
+    assert metadata.maintainer == "Carol Example, Dave Example"
+    assert metadata.maintainer_email == "Carol Example <carol@example.com>"
+
+
+def test_multiple_authors_with_commas_and_quotes(package: ProjectPackage) -> None:
+    package.authors = [
+        "Doe, John <john@example.com>",
+        'Alice "Ace" Smith <alice@example.com>',
+    ]
+    metadata = Metadata.from_package(package)
+    assert metadata.author == 'Doe, John, Alice "Ace" Smith'
+    assert metadata.author_email == (
+        '"Doe, John" <john@example.com>, "Alice \\"Ace\\" Smith" <alice@example.com>'
+    )
+
+
+@pytest.mark.parametrize(
+    "invalid_person",
+    [
+        "Evil\nRequires-Dist: malware",
+        "Evil\rRequires-Dist: malware",
+        "Evil\r\nRequires-Dist: malware",
+        "Evil <evil@example.com\nRequires-Dist: malware>",
+    ],
+)
+def test_authors_and_maintainers_reject_newlines(
+    package: ProjectPackage, invalid_person: str
+) -> None:
+    package.authors = [invalid_person]
+    with pytest.raises(ValueError, match="Invalid author string"):
+        Metadata.from_package(package)
+
+    package.authors = []
+    package.maintainers = [invalid_person]
+    with pytest.raises(ValueError, match="Invalid maintainer string"):
+        Metadata.from_package(package)
