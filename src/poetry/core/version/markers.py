@@ -305,12 +305,22 @@ class SingleMarkerLike(BaseMarker, ABC, Generic[SingleMarkerConstraint]):
             if isinstance(extras, str):
                 extras = {extras}
             extras = {canonicalize_name(extra) for extra in extras}
-            assert isinstance(self._constraint, Constraint)
-            normalized_value = canonicalize_name(self._constraint.value)
-            if self._constraint.operator == "==":
-                return normalized_value in extras
-            assert self._constraint.operator == "!="
-            return normalized_value not in extras
+
+            def matches(constraint: BaseConstraint | VersionConstraint) -> bool:
+                assert isinstance(constraint, Constraint)
+                normalized_value = canonicalize_name(constraint.value)
+                if constraint.operator == "==":
+                    return normalized_value in extras
+                assert constraint.operator == "!="
+                return normalized_value not in extras
+
+            # "in" is parsed as a union of equalities, "not in" as an
+            # intersection of inequalities. Check each against all active extras.
+            if isinstance(self._constraint, UnionConstraint):
+                return any(matches(c) for c in self._constraint.constraints)
+            if isinstance(self._constraint, MultiConstraint):
+                return all(matches(c) for c in self._constraint.constraints)
+            return matches(self._constraint)
 
         # The type of constraint returned by the parser matches our constraint: either
         # both are BaseConstraint or both are VersionConstraint. But it's hard for mypy
@@ -581,11 +591,6 @@ class AtomicMultiMarker(SingleMarkerLike[MultiConstraint]):
     def complexity(self) -> tuple[int, int]:
         return len(self._constraint.constraints), 1
 
-    def validate(self, environment: Mapping[str, Any] | None) -> bool:
-        if self._name == "extra":
-            return self.expand().validate(environment)
-        return super().validate(environment)
-
     def invert(self) -> BaseMarker:
         return AtomicMarkerUnion(self._name, self._constraint.invert())
 
@@ -613,11 +618,6 @@ class AtomicMarkerUnion(SingleMarkerLike[UnionConstraint]):
     @property
     def complexity(self) -> tuple[int, int]:
         return len(self._constraint.constraints), 1
-
-    def validate(self, environment: Mapping[str, Any] | None) -> bool:
-        if self._name == "extra":
-            return self.expand().validate(environment)
-        return super().validate(environment)
 
     def invert(self) -> BaseMarker:
         return AtomicMultiMarker(self._name, self._constraint.invert())
