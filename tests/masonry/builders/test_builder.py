@@ -389,7 +389,9 @@ def test_metadata_with_wildcard_dependency_constraint() -> None:
     ["local_version", "expected_version"],
     [
         ("", "1.2.3"),
-        ("some-label", "1.2.3+some-label"),
+        ("some-label", "1.2.3+some.label"),
+        ("Ubuntu_20.04", "1.2.3+ubuntu.20.04"),
+        (" some-label ", "1.2.3+some.label"),
     ],
 )
 def test_builder_apply_local_version_label(
@@ -401,3 +403,12 @@ def test_builder_apply_local_version_label(
     )
 
     assert builder._poetry.package.version.text == expected_version
+
+
+@pytest.mark.parametrize("local_version", ["+label", "some label", "a..b"])
+def test_builder_apply_invalid_local_version_label(local_version: str) -> None:
+    with pytest.raises(ValueError, match="Invalid local version label"):
+        Builder(
+            Factory().create_poetry(Path(__file__).parent / "fixtures" / "complete"),
+            config_settings={"local-version": local_version},
+        )
