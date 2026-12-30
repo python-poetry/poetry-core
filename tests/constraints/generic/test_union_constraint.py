@@ -115,5 +115,5 @@ def test_union_does_not_compare_each_pair_of_values(
     result = constraint.union(Constraint("other"))
 
     assert isinstance(result, UnionConstraint)
-    assert len(result.constraints) == 201
+    assert result.constraints == (*constraint.constraints, Constraint("other"))
     assert spy.call_count < 1000
