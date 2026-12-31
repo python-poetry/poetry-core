@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import itertools
-
 from poetry.core.constraints.generic import AnyConstraint
 from poetry.core.constraints.generic.base_constraint import BaseConstraint
 from poetry.core.constraints.generic.constraint import Constraint
@@ -143,9 +141,9 @@ class UnionConstraint(BaseConstraint):
 
         if isinstance(other, UnionConstraint):
             # (A or B) or (C or D) => A or B or C or D
-            our_new_constraints: list[BaseConstraint] = []
-            their_new_constraints: list[BaseConstraint] = []
-            merged_new_constraints: list[BaseConstraint] = []
+            our_new_constraints: dict[BaseConstraint, None] = {}
+            their_new_constraints: dict[BaseConstraint, None] = {}
+            merged_new_constraints: dict[BaseConstraint, None] = {}
             for their_constraint in other.constraints:
                 for our_constraint in self._constraints:
                     union = our_constraint.union(their_constraint)
@@ -153,24 +151,17 @@ class UnionConstraint(BaseConstraint):
                         return AnyConstraint()
                     if isinstance(union, Constraint):
                         if union == our_constraint:
-                            if union not in our_new_constraints:
-                                our_new_constraints.append(union)
+                            our_new_constraints[union] = None
                         elif union == their_constraint:
-                            if union not in their_new_constraints:
-                                their_new_constraints.append(their_constraint)
-                        elif union not in merged_new_constraints:
-                            merged_new_constraints.append(union)
+                            their_new_constraints[union] = None
+                        else:
+                            merged_new_constraints[union] = None
                     else:
-                        if our_constraint not in our_new_constraints:
-                            our_new_constraints.append(our_constraint)
-                        if their_constraint not in their_new_constraints:
-                            their_new_constraints.append(their_constraint)
-            new_constraints = our_new_constraints
-            for constraint in itertools.chain(
-                their_new_constraints, merged_new_constraints
-            ):
-                if constraint not in new_constraints:
-                    new_constraints.append(constraint)
+                        our_new_constraints[our_constraint] = None
+                        their_new_constraints[their_constraint] = None
+            new_constraints = list(
+                our_new_constraints | their_new_constraints | merged_new_constraints
+            )
 
         else:
             assert isinstance(other, MultiConstraint)
