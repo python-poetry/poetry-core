@@ -5,6 +5,7 @@ import pytest
 from packaging.requirements import Requirement
 from packaging.utils import canonicalize_name
 
+from poetry.core.constraints.version import VersionUnion
 from poetry.core.constraints.version.exceptions import ParseConstraintError
 from poetry.core.packages.dependency import Dependency
 from poetry.core.packages.directory_dependency import DirectoryDependency
@@ -468,6 +469,16 @@ def test_to_pep_508_with_or_constraint_relaxes_prerelease_gates() -> None:
     # the base name keeps the declared constraint (it is also used for debug
     # output), so the relaxation must not be visible in str(dependency)
     assert "||" in Dependency("lxml", "^4.5.0 || ^5.0.0").base_pep_508_name
+
+
+def test_to_pep_508_with_unsorted_union_keeps_input_order() -> None:
+    dependency = Dependency("A", "^1.2 || ^2.0 || ^3.0")
+    assert isinstance(dependency.constraint, VersionUnion)
+    ranges = list(reversed(dependency.constraint.ranges))
+    union = VersionUnion(*ranges)
+
+    assert Dependency("A", union).to_pep_508() == dependency.to_pep_508()
+    assert union.ranges == ranges
 
 
 def test_to_pep_508_with_unrepresentable_or_constraint_raises() -> None:

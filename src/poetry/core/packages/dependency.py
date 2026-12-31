@@ -341,7 +341,8 @@ class Dependency(PackageSpecification):
             return None
 
         merged: list[VersionRangeConstraint] = []
-        for range_ in constraint.ranges:
+        # The bare VersionUnion constructor preserves the caller's order.
+        for range_ in sorted(constraint.ranges):  # type: ignore[type-var]
             if (
                 merged
                 and (prev := merged[-1]).max is not None
