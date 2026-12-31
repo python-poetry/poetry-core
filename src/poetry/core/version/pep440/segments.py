@@ -40,11 +40,10 @@ class Release:
     _compare_key: tuple[int, ...] = dataclasses.field(init=False, compare=True)
 
     def __post_init__(self) -> None:
-        if self.extra:
-            if self.minor is None:
-                object.__setattr__(self, "minor", 0)
-            if self.patch is None:
-                object.__setattr__(self, "patch", 0)
+        if self.extra and self.patch is None:
+            object.__setattr__(self, "patch", 0)
+        if self.patch is not None and self.minor is None:
+            object.__setattr__(self, "minor", 0)
         parts = [
             str(part)
             for part in (self.major, self.minor, self.patch, *self.extra)
