@@ -5,6 +5,7 @@ import logging
 import os
 import re
 import shutil
+import warnings
 import zipfile
 
 from pathlib import Path
@@ -12,6 +13,7 @@ from typing import TYPE_CHECKING
 from typing import Any
 from typing import TextIO
 
+import packaging.tags
 import pytest
 
 from poetry.core.factory import Factory
@@ -474,6 +476,31 @@ def test_tag(in_venv_build: bool, mocker: MockerFixture) -> None:
         get_sys_tags_spy.assert_not_called()
     else:
         get_sys_tags_spy.assert_called()
+
+
+def test_warn_on_native_linux_tag() -> None:
+    with pytest.warns(UserWarning, match="auditwheel repair"):
+        WheelBuilder._warn_on_native_linux_tag("linux_x86_64")
+
+
+def test_warn_on_native_linux_tag_other_platforms() -> None:
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        WheelBuilder._warn_on_native_linux_tag("manylinux_2_35_x86_64")
+        WheelBuilder._warn_on_native_linux_tag("macosx_14_0_arm64")
+        WheelBuilder._warn_on_native_linux_tag("win_amd64")
+
+
+def test_tag_with_build_script_warns_on_native_linux(mocker: MockerFixture) -> None:
+    root = fixtures_dir / "extended"
+    builder = WheelBuilder(Factory().create_poetry(root))
+    mocker.patch(
+        "poetry.core.masonry.builders.wheel.packaging.tags.sys_tags",
+        return_value=iter([packaging.tags.Tag("cp310", "cp310", "linux_x86_64")]),
+    )
+
+    with pytest.warns(UserWarning, match="auditwheel repair"):
+        assert builder.tag == "cp310-cp310-linux_x86_64"
 
 
 def test_extended_editable_wheel_build() -> None:
