@@ -153,7 +153,7 @@ class UnionConstraint(BaseConstraint):
                         if union == our_constraint:
                             our_new_constraints[union] = None
                         elif union == their_constraint:
-                            their_new_constraints[their_constraint] = None
+                            their_new_constraints[union] = None
                         else:
                             merged_new_constraints[union] = None
                     else:
