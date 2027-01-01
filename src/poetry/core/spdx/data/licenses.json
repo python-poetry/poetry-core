@@ -389,6 +389,11 @@
     false,
     false
   ],
+  "BSD-3-Clause-pos-unchanged": [
+    "BSD 3-Clause - position unchanged variant",
+    false,
+    false
+  ],
   "BSD-4-Clause": [
     "BSD 4-Clause \"Original\" or \"Old\" License",
     false,
@@ -481,6 +486,11 @@
   ],
   "BUSL-1.1": [
     "Business Source License 1.1",
+    false,
+    false
+  ],
+  "BaKoMa": [
+    "BaKoMa Fonts Licence",
     false,
     false
   ],
@@ -1659,6 +1669,11 @@
     false,
     false
   ],
+  "HPND-X11": [
+    "Historical Permission Notice and Disclaimer - X11 variant",
+    false,
+    false
+  ],
   "HPND-doc": [
     "Historical Permission Notice and Disclaimer - documentation variant",
     false,
@@ -2136,6 +2151,11 @@
   ],
   "MIT-feh": [
     "feh License",
+    false,
+    false
+  ],
+  "MIT-kdevelop-ideal": [
+    "MIT KDevelop Ideal variant",
     false,
     false
   ],
@@ -2706,6 +2726,11 @@
   ],
   "PDDL-1.0": [
     "Open Data Commons Public Domain Dedication & License 1.0",
+    false,
+    false
+  ],
+  "PDL-Japan-1.0": [
+    "Public Data License 1.0",
     false,
     false
   ],
