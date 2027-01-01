@@ -122,6 +122,14 @@ def with_mocked_get_vcs() -> None:
             GitUrl("git@git.example.com:sdispater/project/my_repo.git", None, None),
         ),
         (
+            "git+https://example.com/org/pkg.git@v1.0+cpu#subdirectory=src",
+            GitUrl("https://example.com/org/pkg.git", "v1.0+cpu", "src"),
+        ),
+        (
+            "git+https://example.com/org/pkg.git@release(1)",
+            GitUrl("https://example.com/org/pkg.git", "release(1)", None),
+        ),
+        (
             "git+https://github.com/demo/pyproject-demo-subdirectory.git#subdirectory=project",
             GitUrl(
                 "https://github.com/demo/pyproject-demo-subdirectory.git",
