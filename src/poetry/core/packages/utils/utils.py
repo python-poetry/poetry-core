@@ -281,10 +281,11 @@ def create_nested_marker(
         marker = f'{name} {constraint.operator} "{constraint.value}"'
     elif isinstance(constraint, VersionUnion):
         excluded = constraint.excluded_single_version
-        if excluded is not None and excluded.precision >= 3:
-            if name == "python_version":
-                name = "python_full_version"
-            return f'{name} != "{excluded.text}"'
+        if excluded is not None:
+            if name in PYTHON_VERSION_MARKERS:
+                return f'python_full_version != "{_full_python_version(excluded)}"'
+            if excluded.precision >= 3:
+                return f'{name} != "{excluded.text}"'
 
         parts = [
             create_nested_marker(name, c, legacy_python=legacy_python)
@@ -321,16 +322,23 @@ def create_nested_marker(
         #
         # A similar issue arises for a constraint like "> 3.6".
         if constraint.min is not None:
-            op = ">=" if constraint.include_min else ">"
-            version = constraint.min
+            version, include_min = constraint.min, constraint.include_min
+            if (
+                name in PYTHON_VERSION_MARKERS
+                and include_min
+                and version.is_postrelease()
+            ):
+                # A lower bound at the first version after V (e.g. from "!=V")
+                # is just "> V", since Python has no post-releases.
+                predecessor = version.without_postrelease()
+                if predecessor.next_public_version == version:
+                    version, include_min = predecessor, False
+
+            op = ">=" if include_min else ">"
             if min_name == "python_version" and version.precision >= 3:
                 min_name = "python_full_version"
 
-            if (
-                min_name == "python_version"
-                and not constraint.include_min
-                and version.precision < 3
-            ):
+            if name in PYTHON_VERSION_MARKERS and not include_min:
                 part = f'python_full_version > "{_full_python_version(version)}"'
             else:
                 part = f'{min_name} {op} "{version.stable}"'
