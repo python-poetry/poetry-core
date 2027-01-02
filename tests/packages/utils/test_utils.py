@@ -118,6 +118,25 @@ def test_create_nested_marker_base_constraint(constraint: str, expected: str) ->
         ("3.14rc1", 'python_full_version == "3.14.0rc1"'),
         ("3.9.0", 'python_full_version == "3.9.0"'),
         ("3.9.1", 'python_full_version == "3.9.1"'),
+        ("!=3.7.0rc1", 'python_full_version != "3.7.0rc1"'),
+        ("!=3.7.0.dev1", 'python_full_version != "3.7.0.dev1"'),
+        ("!=3.8", 'python_full_version != "3.8.0"'),
+        ("!=3.8rc1", 'python_full_version != "3.8.0rc1"'),
+        ("!=3.8.0", 'python_full_version != "3.8.0"'),
+        (
+            ">=3.7,!=3.8",
+            (
+                '(python_version >= "3.7" and python_version < "3.8")'
+                ' or (python_full_version > "3.8.0")'
+            ),
+        ),
+        (
+            ">=3.7,!=3.8,<3.10",
+            (
+                '(python_version >= "3.7" and python_version < "3.8")'
+                ' or (python_full_version > "3.8.0" and python_version < "3.10")'
+            ),
+        ),
         # min
         (">=3", 'python_version >= "3"'),
         (">=3.9", 'python_version >= "3.9"'),
@@ -128,6 +147,7 @@ def test_create_nested_marker_base_constraint(constraint: str, expected: str) ->
         (">3.9.0", 'python_full_version > "3.9.0"'),
         (">3.9.1", 'python_full_version > "3.9.1"'),
         (">3.14rc1", 'python_full_version > "3.14.0rc1"'),
+        (">3.14.0rc1", 'python_full_version > "3.14.0rc1"'),
         # max
         ("<3", 'python_version < "3"'),
         ("<3.9", 'python_version < "3.9"'),
@@ -173,6 +193,15 @@ def test_create_nested_marker_version_constraint(
     )
 
 
+def test_python_exclusion_preserves_later_patch_releases() -> None:
+    constraint = parse_version_constraint(">=3.7,!=3.8")
+    marker = parse_marker(create_nested_marker("python_version", constraint))
+    assert not marker.validate(
+        {"python_version": "3.8", "python_full_version": "3.8.0"}
+    )
+    assert marker.validate({"python_version": "3.8", "python_full_version": "3.8.1"})
+
+
 @pytest.mark.parametrize(
     ["marker", "constraint"],
     [
@@ -200,7 +229,7 @@ def test_create_nested_marker_version_constraint(
         ('python_version in "2.7, 3.6"', ">=2.7.0,<2.8.0 || >=3.6.0,<3.7.0"),
         ('python_version in "2.7, 3.6.2"', ">=2.7.0,<2.8.0 || 3.6.2"),
         ('python_version not in "2.7, 3.6"', "<2.7.0 || >=2.8.0,<3.6.0 || >=3.7.0"),
-        ('python_version not in "2.7, 3.6.2"', "<2.7.0 || >=2.8.0,<3.6.2 || >3.6.2"),
+        ('python_version not in "2.7, 3.6.2"', "<2.7.0 || >=2.8.0,!=3.6.2"),
         (
             'python_version in "3.6, 3.7" and python_full_version >= "3.6.1"',
             ">=3.6.1,<3.8",
@@ -210,6 +239,7 @@ def test_create_nested_marker_version_constraint(
             ">=3.7,<3.9",
         ),
         # and
+        ('python_version >= "3.8" and python_version != "3.8"', ">=3.9"),
         ('python_version >= "3.6" and python_full_version < "4.0"', ">=3.6, <4.0"),
         (
             'python_full_version >= "3.6.1" and python_full_version < "4.0.0"',
@@ -243,7 +273,7 @@ def test_create_nested_marker_version_constraint(
         # exclude specific version
         (
             'python_version >= "3.5" and python_full_version != "3.7.6"',
-            ">=3.5,<3.7.6 || >3.7.6",
+            ">=3.5,!=3.7.6",
         ),
         # Full exact version
         (
