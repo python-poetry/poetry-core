@@ -118,7 +118,11 @@ class VersionUnion(VersionConstraint):
         return self.excludes_single_version
 
     def has_upper_bound(self) -> bool:
-        return all(constraint.has_upper_bound() for constraint in self._ranges)
+        # VersionUnion.of sorts the ranges, so an open end is usually last.
+        for constraint in reversed(self._ranges):
+            if not constraint.has_upper_bound():
+                return False
+        return True
 
     def allows(self, version: Version) -> bool:
         if self.excludes_single_version:
@@ -275,6 +279,10 @@ class VersionUnion(VersionConstraint):
     @cached_property
     def excludes_single_version(self) -> bool:
         from poetry.core.constraints.version.version import Version
+
+        # A bounded union also excludes every version above its upper bound.
+        if self.has_upper_bound():
+            return False
 
         return isinstance(self._inverted, Version)
 

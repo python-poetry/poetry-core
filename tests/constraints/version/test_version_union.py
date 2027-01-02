@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 import pytest
 
 from poetry.core.constraints.version import EmptyConstraint
@@ -7,6 +9,10 @@ from poetry.core.constraints.version import Version
 from poetry.core.constraints.version import VersionRange
 from poetry.core.constraints.version import VersionUnion
 from poetry.core.constraints.version import parse_constraint
+
+
+if TYPE_CHECKING:
+    from pytest_mock import MockerFixture
 
 
 @pytest.mark.parametrize(
@@ -177,3 +183,13 @@ def test_difference_keeps_remaining_ranges_after_split() -> None:
     union = parse_constraint(">=1,<4 || >=5")
 
     assert union.difference(Version.parse("2")) == parse_constraint(">=1,!=2,<4 || >=5")
+
+
+def test_bounded_union_membership_skips_inversion(mocker: MockerFixture) -> None:
+    union = VersionUnion.of(parse_constraint("^1.5"), parse_constraint("^3.0"))
+    difference = mocker.spy(VersionRange, "difference")
+
+    assert union.allows(Version.parse("1.6"))
+    assert not union.allows(Version.parse("2.0"))
+    assert not union.is_simple()
+    difference.assert_not_called()
