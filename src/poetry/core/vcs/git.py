@@ -258,12 +258,19 @@ class Git:
             return (0, 0, 0)
         return int(version.group(1)), int(version.group(2)), int(version.group(3))
 
-    def get_ignored_files(self, folder: Path | None = None) -> list[str]:
+    def get_ignored_files(
+        self, folder: Path | None = None, *, cwd: Path | None = None
+    ) -> list[str]:
+        """
+        Return the ignored files below ``cwd`` (default: current working directory)
+        as paths relative to it.
+        """
         args = []
         if folder is None and self._work_dir:
             folder = self._work_dir
 
         if folder:
+            folder = folder.resolve()  # git interprets paths relative to cwd
             args += [
                 "--git-dir",
                 (folder / ".git").as_posix(),
@@ -272,12 +279,13 @@ class Git:
             ]
 
         args += ["ls-files", "--others", "-i", "--exclude-standard"]
-        output = self.run(*args).strip()
+        output = self.run(*args, cwd=cwd).strip()
 
         return output.split("\n") if output else []
 
     def run(self, *args: Any, **kwargs: Any) -> str:
         folder = kwargs.pop("folder", None)
+        cwd = kwargs.pop("cwd", None)
         if folder:
             args = (
                 "--git-dir",
@@ -289,7 +297,7 @@ class Git:
 
         return (
             subprocess.check_output(
-                [executable(), *list(args)], stderr=subprocess.STDOUT
+                [executable(), *list(args)], stderr=subprocess.STDOUT, cwd=cwd
             )
             .decode()
             .strip()

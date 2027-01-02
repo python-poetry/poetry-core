@@ -98,7 +98,9 @@ class Builder:
 
             # Checking VCS
             vcs = get_vcs(self._path)
-            vcs_ignored_files = set(vcs.get_ignored_files()) if vcs else set()
+            vcs_ignored_files = (
+                set(vcs.get_ignored_files(cwd=self._path.resolve())) if vcs else set()
+            )
 
             def add_all_files(path: Path, target: set[str]) -> None:
                 all_files = (
